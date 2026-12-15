@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { LazyCreateDesignDialog } from '@/features/create/LazyCreateDesignDialog'
 import { DesignTile } from '@/features/dashboard/DesignTile'
+import { RestoreProjectButton } from '@/features/landing/LocalDesignsStrip'
 import bunny from '@/assets/bunny-sticker.webp'
 import { createUrl, presetParts } from '@/features/presets'
 import { useSizePresets } from '@/lib/sizePresets'
@@ -85,7 +86,10 @@ export default function HomePage() {
         <div className={styles.sectionHeader}>
           <h2 id="recent" className={styles.sectionTitle}>
             {msg("Recent designs")}</h2>
-          <Link to="/dashboard/designs">{msg("View all")}</Link>
+          <div className={styles.sectionActions}>
+            <RestoreProjectButton quiet />
+            <Link to="/dashboard/designs">{msg("View all")}</Link>
+          </div>
         </div>
         {recent.isPending ? (
           <TileSkeletons count={4} />

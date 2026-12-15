@@ -4,6 +4,7 @@ import { Suspense, useState, type FormEvent } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { PageLoader } from '@/app/PageLoader'
 import { AccountMenu } from '@/features/auth/AccountMenu'
+import { AuthorCredit } from '@/features/auth/AuthorCredit'
 import { UsageMeter } from '@/features/uploads/UsageMeter'
 import { useFolders } from '@/lib/api/hooks'
 import { CreateMenu } from './CreateMenu'
@@ -141,6 +142,7 @@ export default function DashboardLayout() {
             <Outlet />
           </Suspense>
         </main>
+        <AuthorCredit />
       </div>
     </div>
   )

@@ -29,7 +29,7 @@ function LocalCard({ design, onDelete }: { design: LocalDesignSummary; onDelete(
   )
 }
 
-function RestoreProjectButton({ quiet = false }: { quiet?: boolean }) {
+export function RestoreProjectButton({ quiet = false }: { quiet?: boolean }) {
   const input = useRef<HTMLInputElement>(null)
   const navigate = useNavigate()
   const { toast } = useToast()

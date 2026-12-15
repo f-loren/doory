@@ -81,6 +81,12 @@
   gap: var(--space-3);
 }
 
+.sectionActions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
 .sectionTitle {
   font-size: var(--text-lg);
 }

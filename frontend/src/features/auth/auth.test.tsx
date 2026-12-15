@@ -217,7 +217,7 @@ describe('password reset and email verification', () => {
 })
 
 describe('logout', () => {
-  it('signs out from the account menu and goes home', async () => {
+  it('signs out from the account menu and goes to the sign-in page', async () => {
     let loggedOut = false
     const { router, setUser } = renderApp('/dashboard', {
       user: makeUser(),
@@ -225,9 +225,9 @@ describe('logout', () => {
     })
     await userEvent.click(await screen.findByRole('button', { name: /Account menu for Ada Lovelace/ }))
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Sign out' }))
-    await waitFor(() => expect(router.state.location.pathname).toBe('/'))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/login'))
     expect(loggedOut).toBe(true)
-    expect(await screen.findByRole('link', { name: 'Sign in' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Welcome back' })).toBeInTheDocument()
   })
 })
 

@@ -5,9 +5,6 @@ import { makeConfig, makeUser } from '@/test/factories'
 const closed = makeConfig({
   features: { stock_photos: false, server_pdf: false, google_login: false, email_verification: false, signup: false, guest_access: false },
 })
-const signupOnlyClosed = makeConfig({
-  features: { stock_photos: false, server_pdf: false, google_login: false, email_verification: false, signup: false },
-})
 
 describe('a private instance (GUEST_ACCESS_ENABLED=false, SIGNUP_ENABLED=false)', () => {
   it('sends visitors from the home page to the login page', async () => {
@@ -44,14 +41,6 @@ describe('a private instance (GUEST_ACCESS_ENABLED=false, SIGNUP_ENABLED=false)'
     expect(await screen.findByRole('heading', { name: 'Sign-up is closed' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /create account/i })).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Log in' })).toHaveAttribute('href', '/login')
-  })
-})
-
-describe('sign-up closed, guests still welcome', () => {
-  it('keeps the home page open but drops the sign-up link from the footer', async () => {
-    renderApp('/', { config: signupOnlyClosed })
-    expect((await screen.findAllByRole('link', { name: 'Start designing' })).length).toBeGreaterThan(0)
-    expect(screen.queryByRole('link', { name: 'Create an account' })).not.toBeInTheDocument()
   })
 })
 

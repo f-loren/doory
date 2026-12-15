@@ -110,11 +110,3 @@ it('localizes design counts, accessible actions and undo notifications', async (
   expect(await screen.findByText('In den Papierkorb verschoben')).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Rückgängig' })).toBeInTheDocument()
 })
-
-it.each([
-  ['/contact', 'Wir freuen uns sehr, von Dir zu hören.'],
-  ['/features', 'Alle Werkzeuge. Keine Bezahlschranken.'],
-])('renders the complete German heading at %s', async (route, heading) => {
-  renderApp(route)
-  expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent(heading)
-})

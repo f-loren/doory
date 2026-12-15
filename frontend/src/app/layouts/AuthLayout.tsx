@@ -3,6 +3,7 @@ import { Suspense } from 'react'
 import { Link, Outlet } from 'react-router-dom'
 import { PageLoader } from '@/app/PageLoader'
 import { AuthBrandPanel } from '@/features/auth/AuthBrandPanel'
+import { AuthorCredit } from '@/features/auth/AuthorCredit'
 import { Logo } from '@/ui'
 import styles from './AuthLayout.module.css'
 
@@ -23,6 +24,7 @@ export function AuthLayout() {
             </Suspense>
           </div>
         </main>
+        <AuthorCredit />
       </div>
       <AuthBrandPanel />
     </div>

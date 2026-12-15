@@ -1,0 +1,46 @@
+import 'fake-indexeddb/auto'
+import { screen, waitFor } from '@testing-library/react'
+import { renderApp } from '@/test/app'
+import { makeUser } from '@/test/factories'
+
+// The club has no public pages (see `app/routes.tsx`): everything leads to the sign-in page or the dashboard.
+describe('no public pages', () => {
+  it.each(['/', '/templates', '/templates/some-template', '/features', '/faq', '/contact'])('%s leads an anonymous visitor to the sign-in page', async (route) => {
+    const { router } = renderApp(route)
+    expect(await screen.findByRole('heading', { name: 'Welcome back' })).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/login')
+  })
+
+  it.each(['/', '/templates', '/features', '/faq', '/contact'])('%s leads a signed-in member to the dashboard', async (route) => {
+    const { router } = renderApp(route, { user: makeUser() })
+    await waitFor(() => expect(router.state.location.pathname).toBe('/dashboard'))
+    expect(await screen.findByRole('navigation', { name: 'Dashboard' })).toBeInTheDocument()
+  })
+
+  it('shows the 404 page inside the dashboard for unknown addresses', async () => {
+    renderApp('/definitely/not/a/page', { user: makeUser() })
+    expect(await screen.findByText('We can’t find that page')).toBeInTheDocument()
+    expect(screen.getByRole('navigation', { name: 'Dashboard' })).toBeInTheDocument()
+  })
+
+  it('offers to restore a .doory project from the dashboard', async () => {
+    renderApp('/dashboard', { user: makeUser() })
+    expect(await screen.findByRole('button', { name: 'Restore project' })).toBeInTheDocument()
+  })
+})
+
+// The Attribution Assurance License asks for this credit on every copy: it must stay where everyone passes.
+describe('credit to the author', () => {
+  const credit = /Doory by Siam, creator and maintainer of Doory/
+
+  it('is on the sign-in page', async () => {
+    renderApp('/login')
+    expect(await screen.findByText(credit)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'github.com/shaongitbd/doory' })).toHaveAttribute('href', 'https://github.com/shaongitbd/doory')
+  })
+
+  it('is in the dashboard', async () => {
+    renderApp('/dashboard', { user: makeUser() })
+    expect(await screen.findByText(credit)).toBeInTheDocument()
+  })
+})

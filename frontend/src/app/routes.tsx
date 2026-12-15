@@ -6,15 +6,8 @@ import { LocaleView } from '@/i18n/LocaleView'
 import { PageLoader } from './PageLoader'
 import { RouteErrorPage } from './RouteErrorPage'
 import { AuthLayout } from './layouts/AuthLayout'
-import { MarketingLayout } from './layouts/MarketingLayout'
 import { RootLayout } from './layouts/RootLayout'
 
-const LandingPage = lazy(() => import('@/pages/LandingPage'))
-const TemplatesPage = lazy(() => import('@/pages/TemplatesPage'))
-const FeaturesPage = lazy(() => import('@/pages/FeaturesPage'))
-const FaqPage = lazy(() => import('@/pages/FaqPage'))
-const ContactPage = lazy(() => import('@/pages/ContactPage'))
-const TemplateDetailPage = lazy(() => import('@/pages/TemplateDetailPage'))
 const LoginPage = lazy(() => import('@/pages/auth/LoginPage'))
 const SignupPage = lazy(() => import('@/pages/auth/SignupPage'))
 const ForgotPasswordPage = lazy(() => import('@/pages/auth/ForgotPasswordPage'))
@@ -46,24 +39,11 @@ export const routes: RouteObject[] = [
     element: localizedView(() => <RootLayout />),
     errorElement: localizedView(() => <RouteErrorPage />),
     children: [
-      {
-        // Open to visitors unless the server turns guest access off (a private instance).
-        element: localizedView(() => <GuestGate />),
-        children: [
-          {
-            element: localizedView(() => <MarketingLayout />),
-            children: [
-              { index: true, element: localizedView(() => <LandingPage />) },
-              { path: 'templates', element: localizedView(() => <TemplatesPage />) },
-              { path: 'templates/:slug', element: localizedView(() => <TemplateDetailPage />) },
-              { path: 'features', element: localizedView(() => <FeaturesPage />) },
-              { path: 'faq', element: localizedView(() => <FaqPage />) },
-              { path: 'contact', element: localizedView(() => <ContactPage />) },
-              { path: '*', element: localizedView(() => <NotFoundPage />) },
-            ],
-          },
-        ],
-      },
+      // The club has no public pages: the old home, gallery and marketing pages lead to the sign-in page, which sends
+      // people who are signed in on to the dashboard (the marketing pages stay in the code, unrouted, so upstream
+      // updates apply cleanly).
+      { index: true, element: <Navigate to="/login" replace /> },
+      ...['templates', 'templates/:slug', 'features', 'faq', 'contact'].map((path) => ({ path, element: <Navigate to="/login" replace /> })),
       {
         element: localizedView(() => <AuthLayout />),
         children: [
@@ -98,6 +78,7 @@ export const routes: RouteObject[] = [
               { path: 'dashboard/uploads', element: localizedView(() => <UploadsPage />) },
               { path: 'dashboard/trash', element: localizedView(() => <TrashPage />) },
               { path: 'settings', element: localizedView(() => <SettingsPage />) },
+              { path: '*', element: localizedView(() => <NotFoundPage />) },
             ],
           },
         ],
