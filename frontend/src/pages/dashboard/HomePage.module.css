@@ -1,4 +1,4 @@
-/* The top of home: a lilac panel with the sizes to start from, and the bunny peeking over its edge. */
+/* The top of home: a soft panel with the sizes to start from, and the bunny peeking over its edge. */
 .hero {
   position: relative;
   display: flex;
@@ -7,7 +7,7 @@
   padding: var(--space-6) var(--space-6) var(--space-6);
   padding-right: 11rem;
   border-radius: var(--radius-xl);
-  background: linear-gradient(120deg, #efeaff 0%, #f6f0ff 55%, #fdeef3 100%);
+  background: var(--color-brand-soft);
   overflow: hidden;
 }
 

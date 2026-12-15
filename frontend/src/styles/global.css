@@ -187,8 +187,8 @@ samp {
  */
 :root {
   --color-brand-fill: var(--ink);
-  --color-brand-fill-hover: #4a3530;
-  --color-brand-fill-active: #160e0b;
+  --color-brand-fill-hover: #3a3936;
+  --color-brand-fill-active: #000000;
   --color-brand-strong: var(--ink);
 }
 

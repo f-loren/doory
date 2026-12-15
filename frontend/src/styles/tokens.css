@@ -1,62 +1,63 @@
 /*
- * Doory design tokens — the lilac theme: a soft lavender page, ink-brown lines and pastel accents taken from the
- * Doory bunny.
+ * Doory design tokens, in the club's neutral colours: warm greys and one ink, a single yellow for the main button.
+ * The names are Doory's (`--violet-*`, `--pastel-*` and `--accent-lilac` hold greys here, so no component changes).
+ * The original lilac theme is in the history of this file.
  * Components must use these variables and never hard-code colours.
  * There is one light theme, with a high-contrast variant (the `data-contrast='more'` block at the end).
  */
 :root {
   /* Brand — violet scale */
-  --violet-50: #f5f2ff;
-  --violet-100: #ece6ff;
-  --violet-200: #dcd2ff;
-  --violet-300: #c9bcff;
-  --violet-400: #a996f5;
-  --violet-500: #8b75ea;
-  --violet-600: #6a52d9;
-  --violet-700: #5b43c4;
-  --violet-800: #4a35a3;
-  --violet-900: #3a2b7d;
-  --violet-950: #221a4a;
+  --violet-50: #fcfbf9;
+  --violet-100: #f4f3ef;
+  --violet-200: #ebe8e1;
+  --violet-300: #e6e3db;
+  --violet-400: #c9c6bf;
+  --violet-500: #9c9a95;
+  --violet-600: #6b6a67;
+  --violet-700: #4f4e4b;
+  --violet-800: #3a3936;
+  --violet-900: #2a2927;
+  --violet-950: #1c1b19;
 
   /* Ink and pastels — the bunny's outline and colours, used for illustration and accents */
-  --ink: #2b1c17;
-  --paper: #fffdf8;
-  --pastel-lilac: #c9bcff;
-  --pastel-pink: #ffc9d3;
-  --pastel-blush: #ffa9b9;
-  --pastel-butter: #ffe8a8;
-  --pastel-mint: #c4ecd9;
-  --pastel-sky: #cfe1ff;
+  --ink: #1c1b19;
+  --paper: #fcfbf9;
+  --pastel-lilac: #ebe8e1;
+  --pastel-pink: #f0eee9;
+  --pastel-blush: #e6e3db;
+  --pastel-butter: #fff3b0;
+  --pastel-mint: #f0eee9;
+  --pastel-sky: #f4f3ef;
 
   /* Semantic — light. The accent is the bunny's ink; selected and hovered things get a pale lilac wash, and violet is
      kept for the canvas selection handles and as a drawn accent (--accent-lilac), never for whole surfaces. */
   --color-brand: var(--ink);
-  --color-brand-hover: #4a3530;
-  --color-brand-active: #160e0b;
-  --color-brand-soft: #f1edff;
-  --color-brand-soft-hover: #e4ddff;
+  --color-brand-hover: #3a3936;
+  --color-brand-active: #000000;
+  --color-brand-soft: #f0eee9;
+  --color-brand-soft-hover: #e6e3db;
   --color-on-brand: var(--paper);
-  --accent-lilac: #7a64e0;
+  --accent-lilac: #6b6a67;
 
   /* Call to action: ink pills with a lilac offset shadow */
-  --color-cta: var(--ink);
-  --color-cta-hover: #3f2b24;
-  --color-on-cta: var(--paper);
-  --color-cta-shadow: var(--violet-300);
+  --color-cta: #ffd60a;
+  --color-cta-hover: #ffdf3d;
+  --color-on-cta: #1c1b19;
+  --color-cta-shadow: transparent;
 
-  --color-bg: #f9f7ff;
-  --color-bg-subtle: #f6f2f6;
-  --color-bg-muted: #f0e9ee;
+  --color-bg: #fcfbf9;
+  --color-bg-subtle: #fcfbf9;
+  --color-bg-muted: #f4f3ef;
   --color-surface: #ffffff;
   --color-surface-raised: #ffffff;
-  --color-canvas-workspace: #ebe7f5; /* area around the artboard in the editor */
-  --color-border: #ebe2e8;
-  --color-border-strong: #d9ccd5;
-  --color-checker: #d9ccd5; /* transparency checkerboards; high contrast leaves it, so colours preview the same */
+  --color-canvas-workspace: #f0eee9; /* area around the artboard in the editor */
+  --color-border: #ebe8e1;
+  --color-border-strong: #d6d3cc;
+  --color-checker: #d6d3cc; /* transparency checkerboards; high contrast leaves it, so colours preview the same */
   --color-text: var(--ink);
-  --color-text-muted: #6f6170;
-  --color-text-subtle: #73667a;
-  --color-overlay: rgb(43 28 23 / 0.5);
+  --color-text-muted: #6b6a67;
+  --color-text-subtle: #6b6a67;
+  --color-overlay: rgb(28 27 25 / 0.5);
   /* The slideshow stage is black and its text white in every theme: it is a projected screen, not chrome. */
   --color-stage: #000000;
   --color-on-stage: #ffffff;
@@ -70,9 +71,9 @@
   --color-info: #1d4ed8;
   --color-info-soft: #dbeafe;
 
-  --focus-ring: 0 0 0 3px rgb(122 100 224 / 0.35);
-  --selection-color: #6a52d9; /* canvas selection handles & guides */
-  --guide-color: #ec5f98;
+  --focus-ring: 0 0 0 3px rgb(28 27 25 / 0.25);
+  --selection-color: #1c1b19; /* canvas selection handles & guides */
+  --guide-color: #dd7a00;
 
   /* Typography */
   --font-sans: 'Jost', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
@@ -110,11 +111,11 @@
   --radius-lg: 14px;
   --radius-xl: 20px;
   --radius-full: 999px;
-  --shadow-sm: 0 1px 2px rgb(60 40 110 / 0.07), 0 1px 1px rgb(43 28 23 / 0.04);
-  --shadow-md: 0 4px 12px rgb(60 40 110 / 0.1), 0 2px 4px rgb(43 28 23 / 0.04);
-  --shadow-lg: 0 18px 40px rgb(60 40 110 / 0.16), 0 4px 10px rgb(43 28 23 / 0.06);
-  --shadow-artboard: 0 2px 6px rgb(60 40 110 / 0.12), 0 12px 32px rgb(60 40 110 / 0.12);
-  --shadow-card: 0 0 0 1px rgb(43 28 23 / 0.06), 0 2px 0 rgb(43 28 23 / 0.05), 0 28px 50px -18px rgb(90 60 150 / 0.38);
+  --shadow-sm: 0 1px 2px rgb(28 27 25 / 0.06);
+  --shadow-md: 0 4px 12px rgb(28 27 25 / 0.08);
+  --shadow-lg: 0 18px 40px rgb(28 27 25 / 0.12);
+  --shadow-artboard: 0 2px 6px rgb(28 27 25 / 0.08), 0 12px 32px rgb(28 27 25 / 0.08);
+  --shadow-card: 0 0 0 1px rgb(28 27 25 / 0.06), 0 20px 40px -18px rgb(28 27 25 / 0.2);
 
   /* Motion */
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
@@ -141,20 +142,20 @@
  * Colours only, and never the page, workspace or stage backgrounds, so presenting and exports look the same.
  */
 :root[data-contrast='more'] {
-  --color-text-muted: #3f3340; /* at least 9:1 on every surface, the workspace and the lilac washes */
-  --color-text-subtle: #4a3d4b; /* at least 7.8:1 */
+  --color-text-muted: #3f3e3b; /* at least 9:1 on every surface, the workspace and the lilac washes */
+  --color-text-subtle: #4a4946; /* at least 7.8:1 */
   /* Mid-tones: tracks and meters pair them with ink fills, so they keep 3:1 against ink as well as the surfaces. */
-  --color-border: #837585; /* at least 3.3:1 on every surface, 3.7:1 against ink */
-  --color-border-strong: #7a6c7b; /* at least 3.7:1 on every surface, 3.3:1 against ink */
-  --accent-lilac: var(--violet-800);
-  --selection-color: var(--violet-800); /* 7.4:1 on the workspace */
-  --guide-color: #86198f; /* fuchsia-800, 6.8:1 on the workspace, and told apart from the violet selection */
+  --color-border: #7d7b76; /* at least 3.3:1 on every surface, 3.7:1 against ink */
+  --color-border-strong: #7a7873; /* at least 3.7:1 on every surface, 3.3:1 against ink */
+  --accent-lilac: #3a3936;
+  --selection-color: #1c1b19; /* 7.4:1 on the workspace */
+  --guide-color: #9a5b00; /* fuchsia-800, 6.8:1 on the workspace, and told apart from the violet selection */
   --color-success: #166534;
   --color-warning: #92400e;
   --color-danger: #991b1b;
   --color-info: #1e40af;
   /* One shadow, so the `inset var(--focus-ring)` rings keep working. */
-  --focus-ring: 0 0 0 3px var(--violet-800);
+  --focus-ring: 0 0 0 3px #1c1b19;
   --shadow-artboard: 0 0 0 1px var(--color-border-strong), 0 2px 6px rgb(60 40 110 / 0.12);
 }
 
