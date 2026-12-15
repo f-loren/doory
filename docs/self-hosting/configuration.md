@@ -170,6 +170,14 @@ See [content.md](content.md#size-presets).
 | `DOORY_SIZE_PRESETS_FILE` | | A JSON file (or a folder of them) inside the API container to import every time it starts |
 | `DOORY_SIZE_PRESETS_MODE` | `extend` | `extend` adds the file's sizes to the built-in ones; `replace` offers only the file's sizes |
 
+## Brand kit for new accounts
+
+See [content.md](content.md#a-brand-kit-for-every-account).
+
+| Setting | Default | What it does |
+|---------|---------|--------------|
+| `BRAND_KIT_FILE` | | A JSON file inside the API container with a brand kit (name, colours, font roles, logo files) that every new account starts with, as its default kit. Empty: new accounts start with no kit |
+
 ## Email
 
 See [email.md](../integrations/email.md).

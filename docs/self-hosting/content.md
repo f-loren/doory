@@ -52,6 +52,26 @@ a logo keep their copy.
 
 Staff add and edit templates in the admin site. `manage.py import_template` imports a template from a file.
 
+## A brand kit for every account
+
+Set `BRAND_KIT_FILE` to a JSON file inside the API container (mount it, as for the size presets file) and every new
+account starts with that brand kit, as its default one, so the whole team uses the same colours, fonts and logos.
+The logo files are copied into each account's uploads and count against its storage quota. Paths in `logos` are
+relative to the JSON file. A broken file is logged and never stops an account from being made.
+
+```json
+{
+  "name": "Club",
+  "colors": [{ "name": "Paper", "hex": "#f3f1ea" }, { "name": "Ink", "hex": "#262626" }],
+  "fonts": [{ "role": "heading", "family": "Jost" }, { "role": "body", "family": "Jost" }],
+  "logos": ["logo-dark.svg", "logo-light.svg"]
+}
+```
+
+Accounts that exist already get the kit with `docker compose exec api python manage.py give_default_brand_kit`. It
+skips anyone who already has a kit with that name, so it is safe to run again, and it never takes the default
+away from a kit someone made themselves.
+
 ## Size presets
 
 The sizes in the Create and Resize dialogs come from the server. A new site has about 1,600 built-in sizes:

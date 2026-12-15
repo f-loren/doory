@@ -200,6 +200,8 @@ SIGNUP_ENABLED = env.bool("SIGNUP_ENABLED", default=True)
 # GUEST_ACCESS_ENABLED=false: visitors sign in before they can use the editor or browse the template gallery,
 # and there is no sitemap. Share links still open for the people they were sent to.
 GUEST_ACCESS_ENABLED = env.bool("GUEST_ACCESS_ENABLED", default=True)
+# BRAND_KIT_FILE: a JSON file with the brand kit every new account starts with (see the docs).
+BRAND_KIT_FILE = env("BRAND_KIT_FILE", default="")
 UNSPLASH_ACCESS_KEY = env("UNSPLASH_ACCESS_KEY", default="")
 PEXELS_API_KEY = env("PEXELS_API_KEY", default="")
 PIXABAY_API_KEY = env("PIXABAY_API_KEY", default="")
