@@ -169,6 +169,13 @@ class TestLibraryConfig:
             }
         ]
 
+    def test_alone_it_has_no_all_tab_and_opens_first(self, api, library, settings):
+        settings.UNSPLASH_ACCESS_KEY = settings.PEXELS_API_KEY = "a-key"
+        settings.STOCK_PROVIDERS = ["library"]
+        body = api.get(PROVIDERS_URL).json()
+        assert [p["name"] for p in body["providers"]] == ["library"]
+        assert (body["all"], body["default"]) == ([], "library")
+
     def test_attribution_can_be_set(self, api, library, settings):
         settings.LIBRARY_ATTRIBUTION = "Photos by club members"
         assert api.get(PROVIDERS_URL).json()["providers"][0]["attribution"] == "Photos by club members"
