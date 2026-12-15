@@ -192,3 +192,14 @@ samp {
   --color-brand-strong: var(--ink);
 }
 
+
+/*
+ * No mascot, except on the sign-in page (its `scene`): the bunny, its speech bubble and the ground it stands on are
+ * hidden everywhere else. The credit to the author stays: it is text and this rule never touches it.
+ */
+img[src*='bunny-']:not([class*='_scene_'] > *),
+img[src*='bunny-']:not([class*='_scene_'] > *) ~ [class*='_bubble_'],
+img[src*='bunny-']:not([class*='_scene_'] > *) ~ [class*='_ground_'],
+[class*='_stage_']:has(> img[src*='bunny-']) {
+  display: none !important;
+}
