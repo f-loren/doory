@@ -23,14 +23,23 @@ def kit_file(settings, tmp_path):
     return tmp_path / "kit.json"
 
 
+@pytest.fixture
+def make_user(django_capture_on_commit_callbacks):
+    def make(email):
+        with django_capture_on_commit_callbacks(execute=True):
+            return User.objects.create_user(email=email, password="correct-horse-battery-1")
+
+    return make
+
+
 @pytest.mark.django_db
 class TestNewAccounts:
-    def test_nothing_without_the_setting(self):
-        user = User.objects.create_user(email="a@example.com", password="correct-horse-battery-1")
+    def test_nothing_without_the_setting(self, make_user):
+        user = make_user("a@example.com")
         assert not BrandKit.objects.filter(owner=user).exists()
 
-    def test_a_new_account_starts_with_the_kit(self, kit_file):
-        user = User.objects.create_user(email="a@example.com", password="correct-horse-battery-1")
+    def test_a_new_account_starts_with_the_kit(self, kit_file, make_user):
+        user = make_user("a@example.com")
         kit = BrandKit.objects.get(owner=user)
         assert (kit.name, kit.is_default) == ("Club", True)
         assert [c["hex"] for c in kit.colors] == ["#f3f1ea", "#262626"]
@@ -38,15 +47,15 @@ class TestNewAccounts:
         assert [logo.name for logo in kit.logos.all()] == ["logo"]
         assert kit.logos.get().owner == user
 
-    def test_every_account_gets_its_own_logo_files(self, kit_file):
-        a = User.objects.create_user(email="a@example.com", password="correct-horse-battery-1")
-        b = User.objects.create_user(email="b@example.com", password="correct-horse-battery-1")
+    def test_every_account_gets_its_own_logo_files(self, kit_file, make_user):
+        a = make_user("a@example.com")
+        b = make_user("b@example.com")
         logo_a, logo_b = (BrandKit.objects.get(owner=u).logos.get() for u in (a, b))
         assert logo_a.pk != logo_b.pk and logo_a.file.name != logo_b.file.name
 
-    def test_a_broken_file_does_not_stop_the_account(self, settings, tmp_path):
+    def test_a_broken_file_does_not_stop_the_account(self, settings, tmp_path, make_user):
         settings.BRAND_KIT_FILE = str(tmp_path / "missing.json")
-        user = User.objects.create_user(email="a@example.com", password="correct-horse-battery-1")
+        user = make_user("a@example.com")
         assert user.pk and not BrandKit.objects.filter(owner=user).exists()
 
 
@@ -63,3 +72,12 @@ class TestExistingAccounts:
         assert BrandKit.objects.get(owner=old, name="Club").is_default is False
         mine.refresh_from_db()
         assert mine.is_default is True
+
+
+@pytest.mark.django_db
+def test_a_rolled_back_account_leaves_no_kit_or_logo(kit_file, django_capture_on_commit_callbacks):
+    from apps.assets.models import Asset
+
+    with django_capture_on_commit_callbacks(execute=False) as callbacks:
+        User.objects.create_user(email="a@example.com", password="correct-horse-battery-1")
+    assert len(callbacks) == 1 and not BrandKit.objects.exists() and not Asset.objects.exists()
