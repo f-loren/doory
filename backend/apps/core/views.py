@@ -12,6 +12,7 @@ from rest_framework.response import Response
 from apps.accounts import oidc
 from apps.ai.catalog import ai_config, has_server_options
 from apps.ai.serializers import TaskOptionsSerializer
+from apps.assets import video
 from apps.assets.providers import configured_providers as configured_stock_providers
 from apps.collab.availability import max_participants, realtime_enabled
 from apps.exports import optimizers
@@ -42,6 +43,9 @@ _CONFIG_SCHEMA = inline_serializer(
             "AppConfigFeatures",
             {
                 "stock_photos": serializers.BooleanField(),
+                "video": serializers.BooleanField(
+                    help_text="Video clips work: ffmpeg is installed and VIDEO_ENABLED is on."
+                ),
                 "server_pdf": serializers.BooleanField(),
                 "google_login": serializers.BooleanField(),
                 "oidc_login": serializers.BooleanField(),
@@ -185,6 +189,7 @@ def config(request):
             "oidc_button_icon": oidc.button_icon(),
             "features": {
                 "stock_photos": bool(configured_stock_providers()),
+                "video": video.available(),
                 "server_pdf": settings.SERVER_PDF_ENABLED,
                 "google_login": bool(settings.GOOGLE_CLIENT_ID),
                 "oidc_login": oidc.enabled(),

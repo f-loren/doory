@@ -81,11 +81,15 @@ export function createAccountAdapter(designId: string, getRevision: () => number
       return assetToRef(await assetsApi.upload(file, { name: opts?.name }))
     },
     resolveSrc: async (src) => src,
-    services: createAccountServices(
-      designId,
-      () => flushLiveRoom(realtime),
-      options.config?.ai && options.config.features.ai_providers === true ? createAiService({ config: options.config.ai, userId: options.userId }) : null,
-    ),
+    services: {
+      ...createAccountServices(
+        designId,
+        () => flushLiveRoom(realtime),
+        options.config?.ai && options.config.features.ai_providers === true ? createAiService({ config: options.config.ai, userId: options.userId }) : null,
+      ),
+      // A server that takes no video has no video service: the Videos tool is then left out of the rail (builtins/panels.tsx).
+      ...(options.config?.features.video === false ? { video: null } : {}),
+    },
     realtime,
   }
   const exports = options.config?.exports

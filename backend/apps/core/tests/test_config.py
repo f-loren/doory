@@ -39,6 +39,7 @@ def test_config_is_public_and_has_the_documented_shape(api):
     }
     assert set(body["features"]) == {
         "stock_photos",
+        "video",
         "server_pdf",
         "google_login",
         "oidc_login",
@@ -295,3 +296,11 @@ def test_a_private_instance_says_so(api, settings):
     settings.SIGNUP_ENABLED = False
     settings.GUEST_ACCESS_ENABLED = False
     assert (features(api)["signup"], features(api)["guest_access"]) == (False, False)
+
+
+def test_video_follows_the_server_switch(api, settings, monkeypatch):
+    monkeypatch.setattr("apps.assets.video.shutil.which", lambda command: "/usr/bin/" + command)
+    settings.VIDEO_ENABLED = True
+    assert features(api)["video"] is True
+    settings.VIDEO_ENABLED = False
+    assert features(api)["video"] is False

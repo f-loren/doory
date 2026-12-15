@@ -7,6 +7,8 @@ import { BackgroundPanel } from '../panels/BackgroundPanel'
 import { CommentsButtonIcon } from '../panels/CommentsButtonIcon'
 import { LayersPanel } from '../panels/LayersPanel'
 import { registerPanel } from '../panels/registry'
+import type { EditorEngine } from '../engine/editor'
+import type { EditorState } from '../store/editorStore'
 import { StickerPanel } from '../panels/StickerPanel'
 import { t } from '../strings'
 import { loadable } from '../ui/loadable'
@@ -31,12 +33,14 @@ const icon = (Glyph: typeof Type) => <Glyph size={20} strokeWidth={1.8} aria-hid
  */
 export function registerBuiltinPanels(): void {
   const editable = ({ state }: { state: { readOnly: boolean } }): boolean => !state.readOnly
+  // An account's editor without a video service is on a server that takes no video; guests keep the tool (it asks them to sign up).
+  const noVideoServer = ({ editor, state }: { editor: EditorEngine; state: EditorState }): boolean => state.mode === 'account' && !editor.adapter.services.video
   registerPanel(writableMetadata({ id: 'templates', get label() { return t.rail.templates }, icon: icon(LayoutTemplate), order: 5, placement: 'sidebar', component: TemplatesPanel, preload: TemplatesPanel.preload, requires: editable }))
   registerPanel(writableMetadata({ id: 'text', get label() { return t.rail.text }, icon: icon(Type), order: 10, placement: 'drawer', component: TextDrawer, requires: editable, shortcut: 'T' }))
   registerPanel(writableMetadata({ id: 'shapes', get label() { return t.rail.shapes }, icon: icon(Shapes), order: 20, placement: 'drawer', component: ShapesDrawer, requires: editable }))
   registerPanel(writableMetadata({ id: 'elements', get label() { return t.rail.elements }, get title() { return t.stickers.title }, icon: icon(Sticker), order: 30, placement: 'sidebar', component: StickerPanel, requires: editable }))
   registerPanel(writableMetadata({ id: 'image', get label() { return t.rail.image }, icon: icon(Images), order: 40, placement: 'drawer', component: ImageDrawer, requires: editable }))
-  registerPanel(writableMetadata({ id: 'videos', get label() { return t.rail.videos }, icon: icon(Clapperboard), order: 45, placement: 'drawer', component: VideosPanel, preload: VideosPanel.preload, requires: editable }))
+  registerPanel(writableMetadata({ id: 'videos', get label() { return t.rail.videos }, icon: icon(Clapperboard), order: 45, placement: 'drawer', component: VideosPanel, preload: VideosPanel.preload, requires: (ctx) => editable(ctx) && !noVideoServer(ctx) }))
   registerPanel(writableMetadata({ id: 'background', get label() { return t.rail.background }, icon: icon(PaintBucket), order: 60, placement: 'drawer', component: BackgroundPanel, requires: editable }))
   registerPanel(writableMetadata({ id: 'brand', get label() { return t.rail.brand }, icon: icon(Palette), order: 70, placement: 'sidebar', component: BrandPanel, preload: BrandPanel.preload, requires: ({ state }) => !state.readOnly && state.mode !== 'shared-edit' }))
   registerPanel(writableMetadata({ id: 'animate', get label() { return t.rail.animate }, get title() { return t.animation.panel.title }, icon: icon(Sparkles), order: 75, placement: 'sidebar', component: AnimatePanel, preload: AnimatePanel.preload, requires: editable }))

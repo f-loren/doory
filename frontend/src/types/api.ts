@@ -41,6 +41,8 @@ export interface AppConfig {
   /** `background_removal` (and `ai_providers`, …) are absent on servers that predate them. */
   features: {
     stock_photos: boolean
+    /** Video clips work on this server (ffmpeg installed, VIDEO_ENABLED on); absent on servers that predate it. */
+    video?: boolean
     server_pdf: boolean
     google_login: boolean
     oidc_login?: boolean

@@ -60,6 +60,7 @@ export default function DesignEditorPage() {
 
   const serverPdf = config.features.server_pdf
   const realtime = config.features.realtime === true
+  const video = config.features.video
   const exportsConfig = config.exports
   const aiProviders = config.features.ai_providers === true
   const aiConfig = config.ai
@@ -73,12 +74,12 @@ export default function DesignEditorPage() {
     () =>
       createAccountAdapter(id, () => revision.get(), {
         onRevision: (next) => revision.set(next),
-        config: { features: { stock_photos: false, server_pdf: serverPdf, google_login: false, email_verification: false, realtime, ai_providers: aiProviders, image_optimize: imageOptimize }, exports: exportsConfig, ai: aiConfig },
+        config: { features: { stock_photos: false, video, server_pdf: serverPdf, google_login: false, email_verification: false, realtime, ai_providers: aiProviders, image_optimize: imageOptimize }, exports: exportsConfig, ai: aiConfig },
         userId,
         requireSignIn: () => handlers.get().openAuthModal({ reason: 'generic', tab: 'login' }),
         refreshSession: async () => (await handlers.get().refresh()) !== null,
       }),
-    [id, serverPdf, realtime, exportsConfig, aiProviders, aiConfig, imageOptimize, userId, revision, handlers],
+    [id, serverPdf, video, realtime, exportsConfig, aiProviders, aiConfig, imageOptimize, userId, revision, handlers],
   )
   useEffect(() => {
     if (design) revision.set(design.revision)
