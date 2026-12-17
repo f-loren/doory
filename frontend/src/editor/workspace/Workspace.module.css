@@ -37,6 +37,14 @@
   overflow: clip;
 }
 
+.spreadRow {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 2px;
+  flex: none;
+}
+
 .hand,
 .hand * {
   cursor: grab !important;

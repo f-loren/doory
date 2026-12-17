@@ -3,7 +3,7 @@ import { useEditor, useEditorState, useEditorStateShallow } from '../context'
 import { pageSize } from '../engine/docOps'
 import { imageFilesFrom } from '../engine/files'
 import { endImageAssetDrag, hasImageAssetDrag, readImageAssetDrag } from '../drawers/imageAssetDrag'
-import { DEFAULT_METRICS, type CanvasWindow, type StackMetrics, computeCanvasWindow, computeStack, pageAtViewportCenter, slotLeft, visiblePageIds, windowContains } from '../engine/layout'
+import { DEFAULT_METRICS, type CanvasWindow, type StackLayout, type StackMetrics, computeCanvasWindow, computeSpreadLayout, computeStack, pageAtViewportCenter, slotLeft, visiblePageIds, windowContains } from '../engine/layout'
 import { getPageSize, pageSizes, widestPage } from '../engine/pageSizes'
 import { wheelZoom } from '../engine/zoom'
 import { useLatest } from '../hooks/useLatest'
@@ -14,6 +14,7 @@ import { Rulers } from './Rulers'
 import { CanvasSizeButton } from './CanvasSizeButton'
 import { FollowBadge } from '../chrome/FollowBadge'
 import { PagesPill } from './PagesPill'
+import { useSpreadView } from './spreadView'
 import { LazyTimelinePreview } from './TimelineLoader'
 import { ZoomControls } from './ZoomControls'
 import { usePresenceTracking } from './usePresenceTracking'
@@ -67,17 +68,24 @@ export function Workspace({ stripOpen, onToggleStrip }: WorkspaceProps) {
   /** Pages within a couple of screens: the ones whose picture is prepared while they have no live canvas (a long design must not render all of them at once). */
   const [near, setNear] = useState<ReadonlySet<string>>(() => new Set([doc.pages[0].id]))
   const [dropping, setDropping] = useState(false)
-  const prev = useRef<{ zoom: number; layout: ReturnType<typeof computeStack> } | null>(null)
+  const prev = useRef<{ zoom: number; layout: StackLayout } | null>(null)
   /** Where the scroller was before the last change of layout: scrolling does not re-render, so it is tracked here. */
   const lastScroll = useRef({ top: 0, left: 0 })
   const [viewport, setViewport] = useState({ width: 0, height: 0 })
   const panning = spaceDown || tool === 'hand'
   usePresenceTracking(scrollRef, artboards)
 
+  const spreadView = useSpreadView(editor.designId)
+  const isSpread = spreadView.spread && doc.pages.length >= 2
   const metrics = useMemo(() => metricsFor(doc.pages.length), [doc.pages.length])
   const layout = useMemo(
-    () => computeStack(doc.pages.map((p) => ({ id: p.id, ...pageSize(doc, p) })), zoom, metrics),
-    [doc, zoom, metrics],
+    () => {
+      const boxes = doc.pages.map((p) => ({ id: p.id, ...pageSize(doc, p) }))
+      return isSpread
+        ? computeSpreadLayout(boxes, zoom, metrics, { firstPageSingle: spreadView.firstPageSingle, spineGap: 2 })
+        : computeStack(boxes, zoom, metrics)
+    },
+    [doc, zoom, metrics, isSpread, spreadView.firstPageSingle],
   )
   /** Scrolls caused by commands (add page, go to page) must not re-activate other pages on the way. */
   const quietUntil = useRef(0)
@@ -462,26 +470,53 @@ export function Workspace({ stripOpen, onToggleStrip }: WorkspaceProps) {
         }}
       >
         <div className={styles.content} data-workspace-bg style={{ minWidth: `max(100%, ${layout.contentWidth}px)`, paddingTop: metrics.padding, paddingBottom: metrics.padding }}>
-          {doc.pages.map((page, index) => {
-            const slot = layout.slots[index]
-            return (
-              <PageSlot
-                key={page.id}
-                page={page}
-                index={index}
-                total={doc.pages.length}
-                width={slot.width}
-                height={slot.height}
-                zoom={zoom}
-                headerHeight={metrics.header}
-                gap={metrics.gap}
-                live={live.has(page.id)}
-                near={near.has(page.id)}
-                active={page.id === activePageId}
-                registerArtboard={registerArtboard}
-              />
-            )
-          })}
+          {layout.rows
+            ? layout.rows.map((row) => (
+                <div key={row.key} className={styles.spreadRow} data-testid="ed-spread-row" style={{ marginBottom: metrics.gap }}>
+                  {row.indices.map((index) => {
+                    const page = doc.pages[index]
+                    const slot = layout.slots[index]
+                    return (
+                      <PageSlot
+                        key={page.id}
+                        page={page}
+                        index={index}
+                        total={doc.pages.length}
+                        width={slot.width}
+                        height={slot.height}
+                        zoom={zoom}
+                        headerHeight={metrics.header}
+                        gap={0}
+                        spreadSide={slot.spreadSide}
+                        live={live.has(page.id)}
+                        near={near.has(page.id)}
+                        active={page.id === activePageId}
+                        registerArtboard={registerArtboard}
+                      />
+                    )
+                  })}
+                </div>
+              ))
+            : doc.pages.map((page, index) => {
+                const slot = layout.slots[index]
+                return (
+                  <PageSlot
+                    key={page.id}
+                    page={page}
+                    index={index}
+                    total={doc.pages.length}
+                    width={slot.width}
+                    height={slot.height}
+                    zoom={zoom}
+                    headerHeight={metrics.header}
+                    gap={metrics.gap}
+                    live={live.has(page.id)}
+                    near={near.has(page.id)}
+                    active={page.id === activePageId}
+                    registerArtboard={registerArtboard}
+                  />
+                )
+              })}
         </div>
       </div>
       <LazyCommentPins scrollRef={scrollRef} artboards={artboards} />

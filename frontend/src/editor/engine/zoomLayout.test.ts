@@ -1,8 +1,10 @@
 import {
   DEFAULT_METRICS,
   computeCanvasWindow,
+  computeSpreadLayout,
   computeStack,
   pageAtViewportCenter,
+  slotLeft,
   visiblePageIds,
   windowContains,
 } from './layout'
@@ -82,6 +84,40 @@ describe('stack layout', () => {
     const l = computeStack(many, 0.5)
     expect(l.slots).toHaveLength(100)
     expect(visiblePageIds(l, 0, 900)).toHaveLength(2)
+  })
+})
+
+describe('spread layout', () => {
+  const pages = [
+    { id: 'p1', width: 559, height: 794 },
+    { id: 'p2', width: 559, height: 794 },
+    { id: 'p3', width: 559, height: 794 },
+  ]
+
+  it('pairs [1|2] and leaves trailing odd page [3] by default', () => {
+    const l = computeSpreadLayout(pages, 1, DEFAULT_METRICS, { firstPageSingle: false, spineGap: 2 })
+    expect(l.rows).toEqual([
+      { key: 'p1-p2', indices: [0, 1] },
+      { key: 'p3', indices: [2] },
+    ])
+    expect(l.slots[0].top).toBe(l.slots[1].top)
+    expect(l.slots[0].spreadSide).toBe('left')
+    expect(l.slots[1].spreadSide).toBe('right')
+    expect(l.slots[2].spreadSide).toBe('single')
+    expect(l.contentWidth).toBe(559 * 2 + 2 + DEFAULT_METRICS.sidePadding * 2)
+    expect(slotLeft(l, l.slots[1], 1600) - slotLeft(l, l.slots[0], 1600)).toBe(559 + 2)
+    expect(visiblePageIds(l, 0, 200)).toEqual(['p1', 'p2'])
+  })
+
+  it('supports firstPageSingle cover mode [1], [2|3]', () => {
+    const l = computeSpreadLayout(pages, 0.5, DEFAULT_METRICS, { firstPageSingle: true, spineGap: 2 })
+    expect(l.rows).toEqual([
+      { key: 'p1', indices: [0] },
+      { key: 'p2-p3', indices: [1, 2] },
+    ])
+    expect(l.slots[0].spreadSide).toBe('single')
+    expect(l.slots[1].top).toBe(l.slots[2].top)
+    expect(l.slots[1].top).toBeGreaterThan(l.slots[0].bottom)
   })
 })
 

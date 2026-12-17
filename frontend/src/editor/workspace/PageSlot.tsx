@@ -27,14 +27,16 @@ interface PageSlotProps {
   /** The page is within a few screens of the viewport: only then is its picture prepared while it has no live canvas. */
   near: boolean
   active: boolean
+  spreadSide?: 'single' | 'left' | 'right'
   registerArtboard: (id: string, el: HTMLDivElement | null) => void
 }
 
 /** A header never gets narrower than its name, size and actions need, however small the page is. */
 const HEADER_MIN_WIDTH = 372
 
-/** The header spans the artboard; on a page narrower than the minimum it overhangs both sides equally, so the slot stays as wide as the page. */
-const headerStyle = (width: number, height: number): CSSProperties => {
+/** The header spans the artboard; on a page narrower than the minimum it overhangs both sides equally, so the slot stays as wide as the page (unless paired in a spread). */
+const headerStyle = (width: number, height: number, spreadSide?: 'single' | 'left' | 'right'): CSSProperties => {
+  if (spreadSide === 'left' || spreadSide === 'right') return { height, width }
   const headerWidth = Math.max(width, HEADER_MIN_WIDTH)
   return { height, width: headerWidth, marginInline: (width - headerWidth) / 2 }
 }
@@ -47,7 +49,7 @@ function backgroundCss(page: DocPage): string | undefined {
 }
 
 /** One page in the stack: header chrome, artboard, and either a live Fabric canvas or a cached bitmap. */
-export const PageSlot = memo(function PageSlot({ page, index, total, width, height, zoom, headerHeight, gap, live, near, active, registerArtboard }: PageSlotProps) {
+export const PageSlot = memo(function PageSlot({ page, index, total, width, height, zoom, headerHeight, gap, live, near, active, spreadSide, registerArtboard }: PageSlotProps) {
   useLocale()
   const editor = useEditor()
   const readOnly = useEditorState((s) => s.readOnly)
@@ -78,8 +80,8 @@ export const PageSlot = memo(function PageSlot({ page, index, total, width, heig
   const label = page.name?.trim() || t.workspace.page(index + 1)
 
   return (
-    <section className={styles.slot} data-page-id={page.id} data-active={active || undefined} data-multi={total > 1 || undefined} style={{ height: headerHeight + height, marginBottom: gap }} aria-label={label}>
-      <header className={styles.header} style={headerStyle(width, headerHeight)} hidden={headerHeight === 0}>
+    <section className={styles.slot} data-page-id={page.id} data-active={active || undefined} data-multi={total > 1 || undefined} data-spread={spreadSide} style={{ height: headerHeight + height, marginBottom: gap }} aria-label={label}>
+      <header className={styles.header} style={headerStyle(width, headerHeight, spreadSide)} hidden={headerHeight === 0}>
         <div className={styles.lead}>
           {renaming ? (
             <input

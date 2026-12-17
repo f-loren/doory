@@ -1,8 +1,9 @@
-import { ChevronLeft, ChevronRight, Clapperboard, LayoutGrid, Plus, StickyNote } from 'lucide-react'
+import { BookOpen, ChevronLeft, ChevronRight, Clapperboard, LayoutGrid, PanelLeft, Plus, StickyNote } from 'lucide-react'
 import { useEditor, useEditorState } from '../context'
 import { toggleNotes, useNotesOpen } from '../panels/notesVisibility'
 import { t } from '../strings'
 import { Tooltip } from '../ui/Tooltip'
+import { setSpreadView, useSpreadView } from './spreadView'
 import { LazyTimelineHost } from './TimelineLoader'
 import { toggleTimeline, useTimelineView } from './timelineVisibility'
 import styles from './Floating.module.css'
@@ -20,6 +21,8 @@ export function PagesPill({ stripOpen, onToggleStrip }: PagesPillProps) {
   const readOnly = useEditorState((s) => s.readOnly)
   const notesOpen = useNotesOpen()
   const timelineOpen = useTimelineView().open
+  const spreadView = useSpreadView(editor.designId)
+  const canSpread = doc.pages.length >= 2
   const index = Math.max(0, doc.pages.findIndex((p) => p.id === activeId))
   return (
     <div className={styles.pages} role="group" aria-label={t.pagesPill.group} data-testid="ed-pages-pill">
@@ -51,6 +54,34 @@ export function PagesPill({ stripOpen, onToggleStrip }: PagesPillProps) {
           <Clapperboard size={14} aria-hidden="true" />
         </button>
       </Tooltip>
+      {canSpread ? (
+        <Tooltip label="Vista doppia pagina" side="top">
+          <button
+            type="button"
+            className={styles.zoomBtn}
+            aria-label="Vista doppia pagina"
+            aria-pressed={spreadView.spread}
+            data-testid="ed-spread-toggle"
+            onClick={() => setSpreadView(editor.designId, { spread: !spreadView.spread })}
+          >
+            <BookOpen size={14} aria-hidden="true" />
+          </button>
+        </Tooltip>
+      ) : null}
+      {canSpread && spreadView.spread ? (
+        <Tooltip label="Prima pagina singola" side="top">
+          <button
+            type="button"
+            className={`${styles.zoomBtn} ${styles.roomy}`}
+            aria-label="Prima pagina singola"
+            aria-pressed={spreadView.firstPageSingle}
+            data-testid="ed-spread-cover-toggle"
+            onClick={() => setSpreadView(editor.designId, { firstPageSingle: !spreadView.firstPageSingle })}
+          >
+            <PanelLeft size={14} aria-hidden="true" />
+          </button>
+        </Tooltip>
+      ) : null}
       {readOnly ? null : (
         <Tooltip label={t.pagesPill.add} side="top">
           <button type="button" className={styles.zoomBtn} aria-label={t.pagesPill.add} data-testid="ed-pages-add" onClick={() => editor.pages.add(doc.pages.length)}>
