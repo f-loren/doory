@@ -1,8 +1,9 @@
-import { ChevronDown, ChevronRight, Clapperboard, Eye, EyeOff, Folder, GripVertical, Image as ImageIcon, LayoutGrid, Lock, Minus, QrCode, Shapes, Square, Tag, Type, Unlock } from 'lucide-react'
+import { ChevronDown, ChevronRight, Clapperboard, Eye, EyeOff, Folder, GripVertical, Image as ImageIcon, LayoutGrid, Lock, Minus, QrCode, Quote, Shapes, Square, Tag, Type, Unlock } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
 import type { DocObject } from '@/types/document'
 import { useEditor, useEditorState, useEditorStateShallow } from '../context'
 import { childrenOf } from '../engine/docOps'
+import { cycleEditorialTag, editorialTagOf } from '../engine/export/layerFilters'
 import { readField } from '../engine/fields'
 import { kindOfDoc } from '../engine/objects/kinds'
 import { useResolvedSrc } from '../hooks/useResolvedSrc'
@@ -119,6 +120,7 @@ export function LayersPanel() {
         const expanded = open.has(obj.id)
         const label = labelOf(obj, kind)
         const field = readField(obj.field)
+        const editorialTag = editorialTagOf(obj.name)
         return (
           <div
             key={obj.id}
@@ -207,6 +209,11 @@ export function LayersPanel() {
                 {label}
               </span>
             )}
+            {editorialTag ? (
+              <span className={styles.editorialBadge} data-kind={editorialTag}>
+                {editorialTag === 'citazione' ? 'Citazione' : 'Crediti'}
+              </span>
+            ) : null}
             {field ? (
               <span className={styles.fieldTag} title={t.panels.fieldLayer(field.key)} aria-label={t.panels.fieldLayer(field.key)} role="img">
                 <Tag size={12} />
@@ -214,6 +221,20 @@ export function LayersPanel() {
             ) : null}
             {readOnly ? null : (
               <span className={styles.toggles}>
+                <button
+                  type="button"
+                  tabIndex={-1}
+                  className={`${styles.toggle} ${editorialTag ? styles.on : ''}`}
+                  aria-label="Segna come Citazione o Crediti"
+                  title="Cicla tag editoriale: Nessuno › Citazione › Crediti"
+                  aria-pressed={editorialTag !== null}
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    editor.arrange.rename(obj.id, cycleEditorialTag(obj.name, label))
+                  }}
+                >
+                  <Quote size={14} aria-hidden="true" />
+                </button>
                 <button type="button" tabIndex={-1} className={`${styles.toggle} ${locked ? styles.on : ''}`} aria-label={locked ? t.panels.unlockLayer : t.panels.lockLayer} aria-pressed={locked} onClick={(e) => { e.stopPropagation(); editor.arrange.setLocked(obj.id, !locked) }}>
                   {locked ? <Lock size={14} /> : <Unlock size={14} />}
                 </button>

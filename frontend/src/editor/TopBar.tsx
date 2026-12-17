@@ -15,6 +15,7 @@ import { DEFAULT_EXPORT_OPTIONS, exportFormats } from './engine/export/registry'
 import { type ExportChoice, describeChoice, designPreset, loadLastExport, saveLastExport, suggestionFor } from './engine/export/choices'
 import { copyPageAsPng, downloadFiles, runExport } from './engine/export/exporter'
 import { useNotesOpen } from './panels/notesVisibility'
+import { setSpreadView, useSpreadView } from './workspace/spreadView'
 import { useTimelineView } from './workspace/timelineVisibility'
 import { type PanelDefinition } from './panels/registry'
 import { preloadDialog } from './dialogs/registry'
@@ -208,7 +209,7 @@ function ShareMenu({ onPresent }: { onPresent: () => void }) {
       <button
         ref={anchor}
         type="button"
-        className={`${ed.btn} ${ed.primary} ${styles.share}`}
+        className={`${ed.btn} ${styles.shareSecondary} ${styles.share}`}
         aria-haspopup="menu"
         aria-expanded={open}
         disabled={busy}
@@ -255,6 +256,8 @@ export function TopBar({ start, end, onTitle, onPresent }: TopBarProps) {
   const notesOpen = useNotesOpen()
   const timelineOpen = useTimelineView().open
   const highContrast = useContrast().effective === 'more'
+  const pagesCount = useEditorState((s) => s.doc.pages.length)
+  const spreadView = useSpreadView(editor.designId)
   const guideCount = useEditorState((s) => s.doc.pages.find((p) => p.id === s.activePageId)?.guides?.length ?? 0)
   // Re-read when the server's size presets arrive: they say which sizes have a safe zone.
   useSizePresets()
@@ -321,6 +324,23 @@ export function TopBar({ start, end, onTitle, onPresent }: TopBarProps) {
         ]),
     { ...cmd('view.notes'), checked: notesOpen },
     { ...cmd('view.timeline'), checked: timelineOpen },
+    ...(pagesCount >= 2
+      ? [
+          {
+            id: 'spread-view',
+            label: 'Vista doppia pagina',
+            checked: spreadView.spread,
+            onSelect: () => setSpreadView(editor.designId, { spread: !spreadView.spread }),
+          },
+          {
+            id: 'spread-cover',
+            label: 'Prima pagina singola',
+            checked: spreadView.firstPageSingle,
+            disabled: !spreadView.spread,
+            onSelect: () => setSpreadView(editor.designId, { firstPageSingle: !spreadView.firstPageSingle }),
+          },
+        ]
+      : []),
     cmd('view.playPage'),
     { ...cmd('view.highContrast'), checked: highContrast },
     { id: 'v2', separator: true },
@@ -386,6 +406,20 @@ export function TopBar({ start, end, onTitle, onPresent }: TopBarProps) {
         {!narrow ? endTools.map((p) => <EndTool key={p.id} panel={p} open={openId === p.id} onToggle={() => toggle(p.id)} />) : null}
         {end ? <div className={styles.end}>{end}</div> : null}
         <ShareMenu onPresent={onPresent} />
+        <Tooltip label="Esporta o salva in FrameClub">
+          <button
+            type="button"
+            className={`${ed.btn} ${ed.primary} ${styles.exportBtn}`}
+            aria-label="Esporta"
+            data-testid="ed-export-primary"
+            onPointerEnter={() => preloadDialog('download')}
+            onFocus={() => preloadDialog('download')}
+            onClick={() => editor.openDialog('download')}
+          >
+            {I.download}
+            <span className={styles.btnLabel}>Esporta</span>
+          </button>
+        </Tooltip>
       </div>
     </header>
   )

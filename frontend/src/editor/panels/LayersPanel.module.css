@@ -4,8 +4,8 @@
   flex-direction: column;
   gap: 2px;
   min-height: 0;
-  margin: 0 -14px;
-  padding: 0 14px 18px;
+  margin: 0 calc(-1 * var(--space-3));
+  padding: 0 var(--space-3) var(--space-4);
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
@@ -27,9 +27,9 @@
   position: relative;
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-2);
   min-height: 40px;
-  padding-right: 6px;
+  padding-right: var(--space-2);
   border-radius: var(--radius-md);
   color: var(--color-text);
   font: 500 var(--text-sm) / 1.2 var(--font-sans);
@@ -188,6 +188,17 @@
 .fieldTag {
   display: inline-flex;
   flex: none;
-  margin-right: 4px;
+  margin-right: var(--space-1);
   color: var(--color-brand);
+}
+
+.editorialBadge {
+  flex: none;
+  padding: 2px var(--space-2);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-full);
+  background: var(--color-brand-soft);
+  color: var(--color-text);
+  font: 600 11px / 1.2 var(--font-sans);
+  white-space: nowrap;
 }

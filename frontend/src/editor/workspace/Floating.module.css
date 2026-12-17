@@ -15,7 +15,7 @@
   border-radius: 999px;
   background: var(--ed-surface);
   color: var(--ed-text-dim);
-  box-shadow: 0 4px 14px rgb(0 0 0 / 0.08);
+  box-shadow: var(--shadow-pill);
   cursor: pointer;
   transition:
     color var(--ed-dur),
@@ -158,25 +158,26 @@
 /* Zoom pill */
 .zoom {
   position: absolute;
-  right: 18px;
-  bottom: 18px;
+  right: var(--space-4);
+  bottom: var(--space-4);
   z-index: 50;
   display: flex;
   align-items: center;
-  gap: 6px;
-  max-width: calc(100% - 36px);
-  padding: 6px 12px;
+  gap: var(--space-1);
+  max-width: calc(100% - var(--space-8));
+  padding: var(--space-1) var(--space-3);
   border: 1px solid var(--ed-border);
   border-radius: 999px;
   background: var(--ed-surface);
-  box-shadow: 0 4px 14px rgb(0 0 0 / 0.08);
+  box-shadow: var(--shadow-pill);
+  user-select: none;
 }
 .zoomBtn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 26px;
-  height: 26px;
+  min-width: 32px;
+  min-height: 32px;
   padding: 0;
   border: none;
   border-radius: 999px;
@@ -260,17 +261,18 @@
 /* Pages pill (bottom left) */
 .pages {
   position: absolute;
-  left: 18px;
-  bottom: 18px;
+  left: var(--space-4);
+  bottom: var(--space-4);
   z-index: 50;
   display: flex;
   align-items: center;
   gap: 2px;
-  padding: 4px 8px;
+  padding: var(--space-1) var(--space-2);
   border: 1px solid var(--ed-border);
   border-radius: 999px;
   background: var(--ed-surface);
-  box-shadow: 0 4px 14px rgb(0 0 0 / 0.08);
+  box-shadow: var(--shadow-pill);
+  user-select: none;
 }
 .pagesText {
   min-width: 52px;
@@ -289,20 +291,27 @@
   cursor: not-allowed;
 }
 
+@media (pointer: coarse) {
+  .zoomBtn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
 @media (max-width: 640px) {
   .fabWrap {
-    top: 8px;
-    right: 8px;
+    top: var(--space-2);
+    right: var(--space-2);
   }
   .fab {
     width: 36px;
     height: 36px;
   }
   .zoom {
-    right: 10px;
-    bottom: 10px;
-    gap: 4px;
-    padding: 4px 8px;
+    right: var(--space-2);
+    bottom: var(--space-2);
+    gap: var(--space-1);
+    padding: var(--space-1) var(--space-2);
   }
   /* Phones zoom with two fingers: the slider and the notes and timeline toggles (both in the View menu) make room for the page controls. */
   .slider,
@@ -313,7 +322,7 @@
     display: none;
   }
   .pages {
-    left: 10px;
-    bottom: 10px;
+    left: var(--space-2);
+    bottom: var(--space-2);
   }
 }

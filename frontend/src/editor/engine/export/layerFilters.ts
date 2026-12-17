@@ -27,6 +27,28 @@ export function isCreditsName(name: unknown): boolean {
   return typeof name === 'string' && CREDITS_RE.test(name.trim())
 }
 
+export type EditorialTag = 'citazione' | 'crediti'
+
+/** Returns the editorial block kind if the object/group name is tagged for export filtering. */
+export function editorialTagOf(name: unknown): EditorialTag | null {
+  if (isCitationName(name)) return 'citazione'
+  if (isCreditsName(name)) return 'crediti'
+  return null
+}
+
+/** Cycles a layer name through untagged -> `[citazione]` -> `[crediti]` -> untagged. */
+export function cycleEditorialTag(name: string | undefined, fallbackLabel: string): string {
+  const current = editorialTagOf(name)
+  const raw = (name?.trim() || fallbackLabel.trim() || 'Livello')
+    .replace(/^\[\s*(?:citazion[ei]|credit[io])\s*\]\s*/i, '')
+    .replace(/\s*\[\s*(?:citazion[ei]|credit[io])\s*\]\s*/gi, ' ')
+    .trim()
+  const base = raw && !editorialTagOf(raw) ? raw : fallbackLabel.trim() && !editorialTagOf(fallbackLabel) ? fallbackLabel.trim() : 'Blocco'
+  if (current === null) return `[citazione] ${base}`
+  if (current === 'citazione') return `[crediti] ${base}`
+  return base
+}
+
 export function isA5PortraitSize(size: { width: number; height: number }): boolean {
   return Math.abs(size.width - A5_W_PX) <= 3 && Math.abs(size.height - A5_H_PX) <= 3
 }

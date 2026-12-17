@@ -4,7 +4,7 @@ import { safeGetItem, safeSetItem } from '@/lib/storage'
 import type { AssetRef } from '@/types/adapter'
 import type { StockPhoto, StockProviders, StockSkipped } from '@/types/api'
 import { I } from '../chrome/icons'
-import { useEditor } from '../context'
+import { useEditor, useEditorState } from '../context'
 import { useAsyncList } from '../hooks/useAsyncList'
 import { useDebounced } from '../hooks/useDebounced'
 import type { PanelProps } from '../panels/registry'
@@ -34,6 +34,7 @@ function stockFailure(error: unknown, label: string | null): string {
  *  imported photo another way (e.g. as the page background) instead of adding it to the page. */
 export function StockTab({ close, onPick }: PanelProps & { onPick?: (ref: AssetRef) => void }) {
   const editor = useEditor()
+  const compact = useEditorState((s) => s.ui.compact)
   const stock = editor.adapter.services.stock
   const [info, setInfo] = useState<StockProviders | null>(null)
   const [source, setSourceState] = useState('')
@@ -120,7 +121,7 @@ export function StockTab({ close, onPick }: PanelProps & { onPick?: (ref: AssetR
       if (onPick) onPick(ref)
       else {
         await editor.insert.imageFromAsset(ref)
-        close()
+        if (compact) close()
       }
     } catch (err) {
       setError(isApiError(err) && err.isRateLimited ? t.imageDrawer.stockBusy(label(photo.provider), err.retryAfter) : t.imageDrawer.importFailed)

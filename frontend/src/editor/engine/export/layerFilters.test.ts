@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { DocObject, DocPage } from '@/types/document'
-import { detectEditorialBlocks, filterExportPages, isA5PortraitSize, isA5SpreadSize } from './layerFilters'
+import { cycleEditorialTag, detectEditorialBlocks, editorialTagOf, filterExportPages, isA5PortraitSize, isA5SpreadSize } from './layerFilters'
 
 function makePage(id: string, objects: DocObject[]): { page: DocPage; index: number } {
   return {
@@ -46,5 +46,18 @@ describe('editorial layer filters', () => {
     expect(isA5PortraitSize({ width: 1080, height: 1440 })).toBe(false)
     expect(isA5SpreadSize({ width: 1119, height: 794 })).toBe(true)
     expect(isA5SpreadSize({ width: 559, height: 794 })).toBe(false)
+  })
+
+  it('cycles editorial tags cleanly without duplicating prefixes', () => {
+    expect(editorialTagOf('[citazione] Nota')).toBe('citazione')
+    expect(editorialTagOf('crediti')).toBe('crediti')
+    expect(editorialTagOf('Titolo')).toBeNull()
+
+    const step1 = cycleEditorialTag('Nota finale', 'Nota finale')
+    expect(step1).toBe('[citazione] Nota finale')
+    const step2 = cycleEditorialTag(step1, 'Nota finale')
+    expect(step2).toBe('[crediti] Nota finale')
+    const step3 = cycleEditorialTag(step2, 'Nota finale')
+    expect(step3).toBe('Nota finale')
   })
 })

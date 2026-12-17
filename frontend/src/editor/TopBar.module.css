@@ -111,6 +111,16 @@
   margin-left: 2px;
   padding-right: var(--space-3);
 }
+.shareSecondary {
+  border: 1px solid var(--ed-border);
+  border-radius: var(--radius-full);
+  background: var(--ed-surface-2);
+  color: var(--ed-text);
+  font-weight: 600;
+}
+.exportBtn {
+  gap: var(--space-2);
+}
 .chevron {
   margin-left: -1px;
   opacity: 0.8;

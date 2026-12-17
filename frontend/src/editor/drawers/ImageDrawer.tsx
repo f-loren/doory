@@ -51,6 +51,7 @@ function Thumb({ asset, onPlace, onDelete }: { asset: AssetRef; onPlace: () => v
 /** Uploads tab: the "Upload photo" zone and the list of images, plus drag and drop and delete. */
 function UploadsTab({ close }: PanelProps) {
   const editor = useEditor()
+  const compact = useEditorState((s) => s.ui.compact)
   const session = useEditorStateShallow((s) => s.uploads)
   const uploading = useEditorState((s) => s.uploading)
   const library = useAsyncList<Asset>((page) => editor.adapter.services.assets.list({ page, page_size: 20 }), 'library')
@@ -63,7 +64,7 @@ function UploadsTab({ close }: PanelProps) {
 
   const place = (asset: AssetRef): void => {
     void editor.insert.imageFromAsset(asset)
-    close()
+    if (compact) close()
   }
   const remove = async (asset: AssetRef): Promise<void> => {
     setFailed(false)

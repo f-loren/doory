@@ -79,7 +79,8 @@ describe('editor chrome', () => {
     const names = within(rail)
       .getAllByRole('button')
       .map((b) => b.textContent)
-    expect(names.slice(0, 5)).toEqual([t.rail.templates, t.rail.text, t.rail.shapes, t.rail.elements, t.rail.image])
+    expect(names.slice(0, 5)).toEqual([t.rail.image, t.rail.text, t.rail.layers, t.rail.brand, t.rail.shapes])
+    expect(names).toEqual(expect.arrayContaining([t.rail.templates, t.rail.animate, t.rail.audio]))
     expect(within(screen.getByTestId('ed-topbar')).queryByRole('button', { name: t.rail.text })).not.toBeInTheDocument()
   })
 
@@ -277,6 +278,51 @@ describe('editor chrome', () => {
     const menu = screen.getByRole('menu')
     expect(within(menu).queryByRole('menuitem', { name: new RegExp(t.topbar.shareWithPeople) })).not.toBeInTheDocument()
     expect(within(menu).getByRole('menuitem', { name: /PNG/ })).toBeInTheDocument()
+  })
+
+  it('opens the download dialog in one click from Esporta and toggles Spread view in View menu', async () => {
+    const multiDoc = {
+      ...createBlankDocument(559, 794),
+      pages: [
+        { id: 'p1', background: { type: 'solid' as const, color: '#ffffff' }, objects: [] },
+        { id: 'p2', background: { type: 'solid' as const, color: '#ffffff' }, objects: [] },
+      ],
+    }
+    engine = await mount(undefined, multiDoc)
+    await userEvent.click(screen.getByTestId('ed-export-primary'))
+    expect(engine.state.ui.dialog?.id).toBe('download')
+    engine.closeDialog()
+
+    await userEvent.click(screen.getByRole('button', { name: t.topbar.view }))
+    const spreadItem = within(screen.getByRole('menu', { name: t.topbar.view })).getByRole('menuitemcheckbox', { name: 'Vista doppia pagina' })
+    expect(spreadItem).toHaveAttribute('aria-checked', 'false')
+    await userEvent.click(spreadItem)
+    await userEvent.click(screen.getByRole('button', { name: t.topbar.view }))
+    expect(within(screen.getByRole('menu', { name: t.topbar.view })).getByRole('menuitemcheckbox', { name: 'Vista doppia pagina' })).toHaveAttribute('aria-checked', 'true')
+  })
+
+  it('cycles editorial Citazione/Crediti tag in one click inside LayersPanel', async () => {
+    const doc = {
+      ...createBlankDocument(559, 794),
+      pages: [
+        {
+          id: 'p1',
+          background: { type: 'solid' as const, color: '#ffffff' },
+          objects: [{ id: 'obj1', type: 'textbox', name: 'Nota finale', text: 'Nota finale', left: 10, top: 10, width: 100, height: 40 }],
+        },
+      ],
+    }
+    engine = await mount(undefined, doc)
+    await userEvent.click(screen.getByRole('button', { name: t.rail.layers }))
+    const panel = screen.getByRole('complementary', { name: t.rail.layers })
+    const tagBtn = within(panel).getByRole('button', { name: 'Segna come Citazione o Crediti' })
+    await userEvent.click(tagBtn)
+    expect(within(panel).getByText('Citazione')).toBeInTheDocument()
+    await userEvent.click(tagBtn)
+    expect(within(panel).getByText('Crediti')).toBeInTheDocument()
+    await userEvent.click(tagBtn)
+    expect(within(panel).queryByText('Citazione')).not.toBeInTheDocument()
+    expect(within(panel).queryByText('Crediti')).not.toBeInTheDocument()
   })
 })
 
