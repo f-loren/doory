@@ -29,6 +29,9 @@ function TileSkeletons({ count }: { count: number }) {
   )
 }
 
+const EDITORIAL_ORDER = ['instagram-carousel-3-4', 'a5-spread', 'a5'] as const
+const EDITORIAL_SET = new Set<string>(EDITORIAL_ORDER)
+
 export default function HomePage() {
   const catalogue = useSizePresets()
   const choices = useSizeChoices()
@@ -40,6 +43,14 @@ export default function HomePage() {
   const recentItems = recent.data?.pages[0]?.results ?? []
   const starredItems = starred.data?.pages[0]?.results ?? []
   const templateItems = templates.data?.pages[0]?.results ?? []
+  const quickPresets = [...yourSizes(catalogue, choices)].sort((a, b) => {
+    const ai = EDITORIAL_ORDER.indexOf(a.id as (typeof EDITORIAL_ORDER)[number])
+    const bi = EDITORIAL_ORDER.indexOf(b.id as (typeof EDITORIAL_ORDER)[number])
+    if (ai === -1 && bi === -1) return 0
+    if (ai === -1) return 1
+    if (bi === -1) return -1
+    return ai - bi
+  })
 
   return (
     <div className={styles.page}>
@@ -53,12 +64,13 @@ export default function HomePage() {
           </div>
         </div>
         <ul className={homeStyles.chips}>
-          {yourSizes(catalogue, choices).map((preset) => {
+          {quickPresets.map((preset) => {
             const { name, detail } = presetParts(preset)
             const wide = preset.width >= preset.height
+            const editorial = EDITORIAL_SET.has(preset.id)
             return (
               <li key={preset.id}>
-                <Link to={createUrl({ presetId: preset.id })} className={homeStyles.chip} onClick={() => noteUsedSize(preset.id)}>
+                <Link to={createUrl({ presetId: preset.id })} className={homeStyles.chip} data-editorial={editorial || undefined} onClick={() => noteUsedSize(preset.id)}>
                   <span className={homeStyles.shapeBox} aria-hidden="true">
                     <span className={homeStyles.shape} style={{ aspectRatio: `${preset.width} / ${preset.height}`, ...(wide ? { width: '100%' } : { height: '100%' }) }} />
                   </span>

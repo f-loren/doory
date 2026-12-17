@@ -62,3 +62,19 @@ describe('FrameClub return pill', () => {
     expect(screen.queryByRole('link', { name: 'Torna a FrameClub' })).not.toBeInTheDocument()
   })
 })
+
+describe('SSO-first FrameClub login', () => {
+  it('puts SSO first and collapses email/password under Accesso locale, hiding signup when club_home_url is set', async () => {
+    renderApp('/login', {
+      config: makeConfig({
+        club_home_url: 'https://home.frameclubfirenze.org',
+        oidc_button_label: 'Entra con FrameClub',
+        features: { ...makeConfig().features, oidc_login: true, signup: true },
+      }),
+    })
+    const sso = await screen.findByRole('link', { name: 'Entra con FrameClub' })
+    expect(sso).toHaveAttribute('data-variant', 'primary')
+    expect(screen.getByText('Accesso locale (admin)')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Create a free account' })).not.toBeInTheDocument()
+  })
+})

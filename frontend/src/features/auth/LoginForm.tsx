@@ -32,13 +32,14 @@ export interface LoginFormProps {
 const FIELDS = ['email', 'password'] as const
 
 export function LoginForm({ onSuccess, onNavigate, autoFocus = true, lockedEmail, expectUserId, lockedSso = false, ssoNext, initialError }: LoginFormProps) {
-  const { login, google } = useAuth()
+  const { login, google, config } = useAuth()
   const [email, setEmail] = useState(lockedEmail ?? '')
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
   const [formError, setFormError] = useState(initialError ?? '')
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   const offerSso = !lockedEmail || lockedSso
+  const ssoFirst = offerSso && config.features.oidc_login === true && !lockedEmail
 
   async function submit(event: FormEvent) {
     event.preventDefault()
@@ -69,32 +70,55 @@ export function LoginForm({ onSuccess, onNavigate, autoFocus = true, lockedEmail
     }
   }
 
-  return (
-    <div className={styles.stack}>
-      <form className={styles.form} onSubmit={submit} noValidate aria-label={msg("Log in")}>
+  const formNode = (
+    <form className={styles.form} onSubmit={submit} noValidate aria-label={msg("Log in")}>
+      {!ssoFirst && formError ? (
+        <div className={styles.alert} role="alert">
+          {formError}
+        </div>
+      ) : null}
+      <Input label={msg("Email")} type="email" name="email" autoComplete="email" inputMode="email" autoFocus={!ssoFirst && autoFocus && !lockedEmail} readOnly={Boolean(lockedEmail)} value={email} onChange={(event) => setEmail(event.target.value)} error={fieldErrors.email} required />
+      <PasswordInput
+        label={msg("Password")}
+        name="password"
+        autoComplete="current-password"
+        autoFocus={!ssoFirst && autoFocus && Boolean(lockedEmail)}
+        value={password}
+        onChange={(event) => setPassword(event.target.value)}
+        error={fieldErrors.password}
+        required
+        labelAside={
+          <Link to="/forgot-password" className={styles.inlineLink} onClick={onNavigate} {...(lockedEmail ? { target: '_blank', rel: 'noopener' } : {})}>
+            {msg("Forgot password?")}</Link>
+        }
+      />
+      <Button type="submit" variant={ssoFirst ? 'secondary' : 'primary'} fullWidth loading={busy}>
+        {msg("Log in")}</Button>
+    </form>
+  )
+
+  if (ssoFirst) {
+    return (
+      <div className={styles.stack}>
         {formError ? (
           <div className={styles.alert} role="alert">
             {formError}
           </div>
         ) : null}
-        <Input label={msg("Email")} type="email" name="email" autoComplete="email" inputMode="email" autoFocus={autoFocus && !lockedEmail} readOnly={Boolean(lockedEmail)} value={email} onChange={(event) => setEmail(event.target.value)} error={fieldErrors.email} required />
-        <PasswordInput
-          label={msg("Password")}
-          name="password"
-          autoComplete="current-password"
-          autoFocus={autoFocus && Boolean(lockedEmail)}
-          value={password}
-          onChange={(event) => setPassword(event.target.value)}
-          error={fieldErrors.password}
-          required
-          labelAside={
-            <Link to="/forgot-password" className={styles.inlineLink} onClick={onNavigate} {...(lockedEmail ? { target: '_blank', rel: 'noopener' } : {})}>
-              {msg("Forgot password?")}</Link>
-          }
-        />
-        <Button type="submit" fullWidth loading={busy}>
-          {msg("Log in")}</Button>
-      </form>
+        <SsoButton variant="primary" next={ssoNext} />
+        <GoogleButton onCredential={handleGoogle} text="signin_with" />
+        <SignInDivider sso={offerSso} />
+        <details className={styles.localDisclosure} open={Boolean(formError) || Object.keys(fieldErrors).length > 0}>
+          <summary className={styles.localSummary}>Accesso locale (admin)</summary>
+          {formNode}
+        </details>
+      </div>
+    )
+  }
+
+  return (
+    <div className={styles.stack}>
+      {formNode}
       <SignInDivider sso={offerSso} />
       {offerSso ? <SsoButton next={ssoNext} note={lockedEmail ? msg('This leaves the page, so changes that aren’t saved yet may be lost.') : undefined} /> : null}
       <GoogleButton onCredential={handleGoogle} text="signin_with" />

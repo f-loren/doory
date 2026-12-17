@@ -4,8 +4,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-5);
-  padding: var(--space-6) var(--space-6) var(--space-6);
-  padding-right: 11rem;
+  padding: var(--space-6);
   border-radius: var(--radius-xl);
   background: var(--color-brand-soft);
   overflow: hidden;
@@ -43,10 +42,6 @@
 }
 
 @media (max-width: 760px) {
-  .hero {
-    padding-right: var(--space-6);
-  }
-
   .bunny {
     display: none;
   }
@@ -68,17 +63,23 @@
   flex: 1;
   flex-direction: column;
   align-items: center;
-  gap: 2px;
+  gap: var(--space-1);
+  min-height: 44px;
   padding: var(--space-4) var(--space-3) var(--space-3);
   background: var(--color-surface);
   border: 1px solid transparent;
   border-radius: var(--radius-lg);
-  box-shadow: 0 1px 2px rgb(43 28 23 / 0.06);
+  box-shadow: var(--shadow-sm);
   color: var(--color-text);
   text-align: center;
+  user-select: none;
   transition:
     border-color var(--duration-fast) var(--ease-out),
     background var(--duration-fast) var(--ease-out);
+}
+
+.chip[data-editorial='true'] {
+  border-color: var(--color-border-strong);
 }
 
 .allSizes {
@@ -87,13 +88,18 @@
   color: var(--color-brand-strong);
   font: inherit;
   cursor: pointer;
-  background: rgb(255 255 255 / 0.55);
+  background: var(--color-surface-glass);
   border: 1.5px dashed var(--color-border-strong);
 }
 
 .chip:hover {
   border-color: var(--accent-lilac);
   text-decoration: none;
+}
+
+.chip:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
 }
 
 .shapeBox {
