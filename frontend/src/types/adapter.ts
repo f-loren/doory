@@ -318,6 +318,24 @@ export interface EditorAdapter {
   imageOptimize?: ImageOptimizeInfo
   /** Converts a page the browser drew (PNG) to `format` and optimizes it on the server. Present with `imageOptimize`. */
   optimizeImage?: (input: OptimizeImageInput) => Promise<OptimizedImage>
+  /** Saves an exported file directly to FrameClub Archivio › Documenti (`Fanzine` or `Grafiche`). */
+  saveToClub?: (input: ClubSaveInput) => Promise<ClubSaveResult>
+}
+
+export type ClubSaveFolder = 'Fanzine' | 'Grafiche'
+
+export interface ClubSaveInput {
+  file: Blob
+  filename: string
+  folder: ClubSaveFolder
+  signal?: AbortSignal
+}
+
+export interface ClubSaveResult {
+  nome: string
+  cartella: ClubSaveFolder
+  percorso: string
+  url: string
 }
 
 export type OptimizeFormat = 'png' | 'jpg' | 'webp' | 'avif'

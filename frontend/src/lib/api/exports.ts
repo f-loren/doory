@@ -1,5 +1,5 @@
 import type { PdfExportInput } from '@/types/api'
-import type { OptimizeFormat, OptimizeImageInput, OptimizedImage } from '@/types/adapter'
+import type { ClubSaveInput, ClubSaveResult, OptimizeFormat, OptimizeImageInput, OptimizedImage } from '@/types/adapter'
 import { http } from './client'
 
 const FORMATS: readonly OptimizeFormat[] = ['png', 'jpg', 'webp', 'avif']
@@ -65,5 +65,13 @@ export const exportsApi = {
       optimized: headers.get('x-doory-optimized') === 'true',
       warnings: headerList(headers, 'x-doory-warnings'),
     }
+  },
+  /** Saves an exported file directly to FrameClub Archivio › Documenti. */
+  saveToClub: async (input: ClubSaveInput): Promise<ClubSaveResult> => {
+    const form = new FormData()
+    form.append('file', input.file, input.filename)
+    form.append('filename', input.filename)
+    form.append('folder', input.folder)
+    return http.post<ClubSaveResult>('/exports/club-save/', { form, signal: input.signal })
   },
 }

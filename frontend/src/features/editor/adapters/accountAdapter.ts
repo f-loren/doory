@@ -103,6 +103,9 @@ export function createAccountAdapter(designId: string, getRevision: () => number
     adapter.imageOptimize = imageOptimizeInfo(optimize)
     adapter.optimizeImage = exportsApi.optimize
   }
+  if (options.config?.features.club_export) {
+    adapter.saveToClub = exportsApi.saveToClub
+  }
   return adapter
 }
 

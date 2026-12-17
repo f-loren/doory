@@ -892,4 +892,44 @@ describe('Download dialog: FrameClub editorial blocks & odd A5 warning', () => {
     // Live document still keeps all 3 objects
     expect(ctx.engine.state.doc.pages[0].objects).toHaveLength(3)
   })
+
+  it('offers Salva in FrameClub when saveToClub is present, defaults A5 to Fanzine and saves', async () => {
+    const a5Base = createBlankDocument(559, 794)
+    const handle = createMemoryAdapter()
+    const exportPdf = vi.fn<ExportPdf>(async () => new Blob(['%PDF-1.7'], { type: 'application/pdf' }))
+    const saveToClub = vi.fn(async ({ filename, folder }: { file: Blob; filename: string; folder: 'Fanzine' | 'Grafiche' }) => ({
+      nome: filename,
+      cartella: folder,
+      percorso: `gruppo/${folder}/${filename}`,
+      url: `https://home.frameclubfirenze.org/archivio/documenti?c=gruppo/${folder}`,
+    }))
+    handle.adapter.exportPdf = exportPdf
+    handle.adapter.saveToClub = saveToClub
+    const eng = new EditorEngine({
+      adapter: handle.adapter,
+      document: a5Base,
+      meta: { id: 'a5-1', title: 'Numero 2', mode: 'account' },
+      ephemeral: true,
+    })
+    engine = eng
+    render(
+      <EditorProvider engine={eng} portalRoot={document.body}>
+        <DownloadDialog />
+      </EditorProvider>,
+    )
+
+    expect(screen.getByTestId('club-save-section')).toBeInTheDocument()
+    const fanzineRadio = screen.getByRole('radio', { name: 'Fanzine' })
+    expect(fanzineRadio).toBeChecked()
+
+    await pick(/Print-quality PDF/)
+    await userEvent.click(within(dialog()).getByRole('button', { name: 'Salva in FrameClub' }))
+    await waitFor(() => expect(saveToClub).toHaveBeenCalledTimes(1))
+    expect(saveToClub.mock.calls[0][0]).toMatchObject({ folder: 'Fanzine', filename: 'Numero-2-print.pdf' })
+    expect(screen.getByTestId('club-save-result')).toHaveTextContent('Salvato «Numero-2-print.pdf» in Fanzine')
+    expect(screen.getByRole('link', { name: 'Apri in FrameClub' })).toHaveAttribute(
+      'href',
+      'https://home.frameclubfirenze.org/archivio/documenti?c=gruppo/Fanzine',
+    )
+  })
 })

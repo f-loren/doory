@@ -1,4 +1,5 @@
 import json
+import requests
 
 from django.conf import settings
 from django.core.exceptions import SuspiciousOperation, TooManyFilesSent
@@ -11,6 +12,7 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.negotiation import DefaultContentNegotiation
 from rest_framework.parsers import MultiPartParser
 from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
 from rest_framework.settings import api_settings
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
@@ -19,7 +21,7 @@ from apps.designs.fill import charge
 from apps.designs.models import Design
 
 from . import delivery
-from .exceptions import ExportDisabled, PayloadTooLarge
+from .exceptions import ExportDisabled, InvalidExport, PayloadTooLarge
 from .filenames import FILE_NAMES, export_filename, pdf_filename, unix_now
 from .serializers import (
     MAX_PAGES,
@@ -302,3 +304,62 @@ class ImageDownloadView(APIView):
         if mime == SVG_MIME:
             response["Content-Security-Policy"] = SVG_SANDBOX_CSP
         return _file_headers(response, name, attachment=mime in (ZIP_MIME, SVG_MIME, delivery.PROJECT_MIME))
+
+
+CLUB_SAVE_MAX_BYTES = 100 * 1024 * 1024
+CLUB_SAVE_FOLDERS = frozenset({"Fanzine", "Grafiche"})
+club_save_post = requests.post
+
+
+class ClubSaveExportView(APIView):
+    """Forward an exported file (PDF, ZIP, image) to FrameClub Archivio › Documenti."""
+
+    parser_classes = [MultiPartParser]
+    permission_classes = [IsAuthenticated]
+    throttle_classes = [*api_settings.DEFAULT_THROTTLE_CLASSES, ScopedRateThrottle]
+    throttle_scope = "upload"
+
+    @extend_schema(exclude=True)
+    def post(self, request):
+        if not (settings.CLUB_EXPORT_ENABLED and settings.LIBRARY_URL and settings.LIBRARY_KEY):
+            raise Http404
+        if int(request.META.get("CONTENT_LENGTH") or 0) > CLUB_SAVE_MAX_BYTES + MULTIPART_OVERHEAD_BYTES:
+            raise PayloadTooLarge(f"The file must be at most {CLUB_SAVE_MAX_BYTES} bytes.")
+        try:
+            file = request.FILES.get("file")
+            fields = request.data
+        except SuspiciousOperation:
+            raise PayloadTooLarge()
+        if file is None or file.size == 0:
+            raise ValidationError({"file": ["Send the exported file in the file field."]})
+        if file.size > CLUB_SAVE_MAX_BYTES:
+            raise PayloadTooLarge(f"The file must be at most {CLUB_SAVE_MAX_BYTES} bytes.")
+        folder = str(fields.get("folder") or "").strip()
+        if folder not in CLUB_SAVE_FOLDERS:
+            raise ValidationError({"folder": ["Choose Fanzine or Grafiche."]})
+        filename = str(fields.get("filename") or getattr(file, "name", "") or "export").strip()
+        author = (
+            getattr(request.user, "name", "")
+            or getattr(request.user, "display_name", "")
+            or request.user.get_username()
+        ).strip()
+
+        endpoint = f"{settings.LIBRARY_URL.rstrip('/')}/documenti"
+        try:
+            upstream = club_save_post(
+                endpoint,
+                headers={"Authorization": f"Bearer {settings.LIBRARY_KEY}"},
+                data={"cartella": folder, "nome": filename, "autore": author},
+                files={"file": (filename, file.file, getattr(file, "content_type", None) or "application/octet-stream")},
+                timeout=60,
+            )
+        except requests.RequestException as exc:
+            raise InvalidExport("club_unreachable", "Could not reach FrameClub archive.") from exc
+
+        if upstream.status_code not in (200, 201):
+            raise InvalidExport("club_rejected", f"FrameClub archive rejected the upload ({upstream.status_code}).")
+        try:
+            body = upstream.json()
+        except ValueError as exc:
+            raise InvalidExport("club_rejected", "FrameClub archive returned an invalid response.") from exc
+        return Response(body, status=201)

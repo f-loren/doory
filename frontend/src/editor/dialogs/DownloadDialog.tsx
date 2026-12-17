@@ -1,5 +1,6 @@
-import { CircleCheck, Code, Copy, Download, Info } from 'lucide-react'
+import { CircleCheck, Code, Copy, Download, FolderUp, Info } from 'lucide-react'
 import { type ReactNode, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import type { ClubSaveFolder, ClubSaveResult } from '@/types/adapter'
 import { useLocale } from '@/i18n/useLocale'
 import { getLocale } from '@/i18n/locale'
 import { useSizePresets } from '@/lib/sizePresets'
@@ -8,7 +9,7 @@ import { useEditor, useEditorState } from '../context'
 import { safeMultiplier } from '../engine/render'
 import { DEFAULT_EXPORT_OPTIONS, type ExportOptions, type ExportStage, type QualityPreset, exportFilename, exportFormats, exportPageFilename, pageFilename, parsePageRange, sanitizeFilename } from '../engine/export/registry'
 import { type PageSelection, copyPageAsPng, downloadFiles, pickPages, runExport } from '../engine/export/exporter'
-import { detectEditorialBlocks, isA5PortraitSize } from '../engine/export/layerFilters'
+import { detectEditorialBlocks, isA5PortraitSize, isA5SpreadSize } from '../engine/export/layerFilters'
 import { designPreset, loadLastExport, optimizesByDefault, saveLastExport } from '../engine/export/choices'
 import { FILENAME_STYLES, type FilenameStyle, unixNow } from '../engine/export/filenames'
 import { pageMultiplier } from '../engine/export/formats'
@@ -123,6 +124,12 @@ export function DownloadDialog({ props }: { props?: Record<string, unknown> } = 
   const editorial = useMemo(() => detectEditorialBlocks(chosenPages), [chosenPages])
   const oddA5Warning = chosenPages.length > 1 && chosenPages.length % 2 !== 0 && !mixed && isA5PortraitSize(size)
   const video = format?.controls.video === true
+  const canClubSave = !!editor.adapter.saveToClub && !video
+  const [clubFolder, setClubFolder] = useState<ClubSaveFolder>(() =>
+    isA5PortraitSize(size) || isA5SpreadSize(size) ? 'Fanzine' : 'Grafiche',
+  )
+  const [clubBusy, setClubBusy] = useState(false)
+  const [clubSaved, setClubSaved] = useState<ClubSaveResult | null>(null)
   const printing = format?.controls.print === true
   const folded = printing && fold.layout !== 'normal'
   const raster = format?.controls.optimize ? (format.id as RasterFormat) : null
@@ -229,6 +236,52 @@ export function DownloadDialog({ props }: { props?: Record<string, unknown> } = 
     } catch (err) {
       if (isCancellation(err)) editor.toast(t.print.cancelled)
       else fail(err)
+      setProgress(null)
+    }
+  }
+
+  const saveToClub = async (): Promise<void> => {
+    if (!format || !editor.adapter.saveToClub || rangeInvalid || !sizeValid || !foldValid) return
+    setFailure(null)
+    setClubSaved(null)
+    setClubBusy(true)
+    setProgress(0)
+    setStage(undefined)
+    const controller = new AbortController()
+    abort.current = controller
+    const notes: string[] = []
+    try {
+      const out = await runExport(editor, {
+        formatId: format.id,
+        pages: selected,
+        options: effective,
+        onProgress: (fraction, next) => {
+          setProgress(fraction * 0.9)
+          setStage(next)
+        },
+        onNote: (note) => notes.push(note),
+        signal: controller.signal,
+        filenames: { style: nameStyle, timestamp: stamp === 'on' },
+      })
+      const file = out[0]
+      if (!file) throw new Error('Nessun file esportato.')
+      setProgress(0.95)
+      setStage('uploading')
+      const res = await editor.adapter.saveToClub({
+        file: file.blob,
+        filename: file.filename,
+        folder: clubFolder,
+        signal: controller.signal,
+      })
+      setClubSaved(res)
+      saveLastExport({ formatId: format.id, options: effective })
+      editor.toast(`Salvato in FrameClub › ${res.cartella}`, 'success')
+      for (const note of notes) editor.toast(note)
+    } catch (err) {
+      if (isCancellation(err)) editor.toast(t.print.cancelled)
+      else fail(err)
+    } finally {
+      setClubBusy(false)
       setProgress(null)
     }
   }
@@ -363,6 +416,11 @@ export function DownloadDialog({ props }: { props?: Record<string, unknown> } = 
                 {t.dialog.downloadCopy}
               </Button>
             )}
+            {canClubSave ? (
+              <Button icon={<FolderUp size={16} />} onClick={() => void saveToClub()} disabled={busy || rangeInvalid || !format || !sizeValid || !foldValid}>
+                {clubBusy ? 'Salvataggio…' : 'Salva in FrameClub'}
+              </Button>
+            ) : null}
             <Button variant="primary" icon={<Download size={16} />} onClick={() => void download()} disabled={busy || rangeInvalid || !format || !sizeValid || !foldValid}>
               {downloadLabel}
             </Button>
@@ -455,6 +513,32 @@ export function DownloadDialog({ props }: { props?: Record<string, unknown> } = 
             <h3 className={dl.label}>Blocchi editoriali</h3>
             {editorial.hasCitations ? <Switch label="Includi citazioni" checked={includeCitations} onChange={setIncludeCitations} /> : null}
             {editorial.hasCredits ? <Switch label="Includi crediti" checked={includeCredits} onChange={setIncludeCredits} /> : null}
+          </section>
+        ) : null}
+
+        {canClubSave ? (
+          <section className={dl.section} data-testid="club-save-section">
+            <h3 className={dl.label}>Archivio FrameClub</h3>
+            <Segmented
+              label="Cartella FrameClub"
+              value={clubFolder}
+              onChange={setClubFolder}
+              options={[
+                { value: 'Fanzine', label: 'Fanzine' },
+                { value: 'Grafiche', label: 'Grafiche' },
+              ]}
+            />
+            {clubSaved ? (
+              <small className={`${dl.hint} ${dl.ok}`} role="status" data-testid="club-save-result">
+                <CircleCheck size={14} aria-hidden="true" />
+                <span>
+                  {`Salvato «${clubSaved.nome}» in ${clubSaved.cartella} · `}
+                  <a href={clubSaved.url} target="_blank" rel="noreferrer">
+                    Apri in FrameClub
+                  </a>
+                </span>
+              </small>
+            ) : null}
           </section>
         ) : null}
 
