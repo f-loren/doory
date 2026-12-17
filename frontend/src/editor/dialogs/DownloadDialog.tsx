@@ -8,6 +8,7 @@ import { useEditor, useEditorState } from '../context'
 import { safeMultiplier } from '../engine/render'
 import { DEFAULT_EXPORT_OPTIONS, type ExportOptions, type ExportStage, type QualityPreset, exportFilename, exportFormats, exportPageFilename, pageFilename, parsePageRange, sanitizeFilename } from '../engine/export/registry'
 import { type PageSelection, copyPageAsPng, downloadFiles, pickPages, runExport } from '../engine/export/exporter'
+import { detectEditorialBlocks, isA5PortraitSize } from '../engine/export/layerFilters'
 import { designPreset, loadLastExport, optimizesByDefault, saveLastExport } from '../engine/export/choices'
 import { FILENAME_STYLES, type FilenameStyle, unixNow } from '../engine/export/filenames'
 import { pageMultiplier } from '../engine/export/formats'
@@ -87,6 +88,8 @@ export function DownloadDialog({ props }: { props?: Record<string, unknown> } = 
   const [zoom, setZoom] = useState<Zoom>('fit')
   const [moreOpen, setMoreOpen] = useState(false)
   const [apiOpen, setApiOpen] = useState(false)
+  const [includeCitations, setIncludeCitations] = useState(true)
+  const [includeCredits, setIncludeCredits] = useState(true)
   // File names are a choice per browser; the instance's default holds until one is made.
   const namingDefault = editor.adapter.exportFilenames
   const [nameStyle, setNameStyle] = usePersistedState<FilenameStyle>('doory-export-filenames', namingDefault?.style ?? 'simple', FILENAME_STYLES)
@@ -117,6 +120,8 @@ export function DownloadDialog({ props }: { props?: Record<string, unknown> } = 
   const size = chosen[0] ?? editor.pageSizeOf(editor.state.activePageId)
   const mixed = chosen.some((s) => !sameSize(s, size))
   const foldValid = fold.layout === 'normal' || (!mixed && size.width < size.height)
+  const editorial = useMemo(() => detectEditorialBlocks(chosenPages), [chosenPages])
+  const oddA5Warning = chosenPages.length > 1 && chosenPages.length % 2 !== 0 && !mixed && isA5PortraitSize(size)
   const video = format?.controls.video === true
   const printing = format?.controls.print === true
   const folded = printing && fold.layout !== 'normal'
@@ -187,7 +192,13 @@ export function DownloadDialog({ props }: { props?: Record<string, unknown> } = 
     setFailure({ id: failures.current, value: describeExportFailure(error) })
   }
 
-  const effective: ExportOptions = printing ? { ...options, bleedMm: folded ? 0 : print.bleedMm, cropMarks: folded ? false : print.cropMarks, imposition: folded ? { layout: fold.layout as 'booklet' | 'book', signaturePages: fold.signaturePages, binding: fold.binding, sides: fold.sides } : undefined } : { ...options, size: raster ? sizeText : options.size }
+  const editorialOpts = {
+    hideCitations: editorial.hasCitations && !includeCitations,
+    hideCredits: editorial.hasCredits && !includeCredits,
+  }
+  const effective: ExportOptions = printing
+    ? { ...options, ...editorialOpts, bleedMm: folded ? 0 : print.bleedMm, cropMarks: folded ? false : print.cropMarks, imposition: folded ? { layout: fold.layout as 'booklet' | 'book', signaturePages: fold.signaturePages, binding: fold.binding, sides: fold.sides } : undefined }
+    : { ...options, ...editorialOpts, size: raster ? sizeText : options.size }
 
   const download = async (): Promise<void> => {
     if (!format || rangeInvalid || !sizeValid || !foldValid) return
@@ -430,6 +441,21 @@ export function DownloadDialog({ props }: { props?: Record<string, unknown> } = 
             <FoldSection value={fold} onChange={setFold} pages={chosen.length} valid={foldValid} size={size} />
             <PrintSection settings={print} onChange={changePrint} sizes={chosen} unit={doc.unit} server={format?.server === true} folded={folded} />
           </>
+        ) : null}
+
+        {oddA5Warning ? (
+          <small className={`${dl.hint} ${dl.warn}`} role="status" data-testid="odd-a5-warning">
+            <Info size={14} aria-hidden="true" />
+            <span>{`Numero dispari di pagine (${chosenPages.length}): per la rivista A5 da stampare servono pagine pari.`}</span>
+          </small>
+        ) : null}
+
+        {editorial.hasCitations || editorial.hasCredits ? (
+          <section className={dl.section} data-testid="editorial-blocks-section">
+            <h3 className={dl.label}>Blocchi editoriali</h3>
+            {editorial.hasCitations ? <Switch label="Includi citazioni" checked={includeCitations} onChange={setIncludeCitations} /> : null}
+            {editorial.hasCredits ? <Switch label="Includi crediti" checked={includeCredits} onChange={setIncludeCredits} /> : null}
+          </section>
         ) : null}
 
         {video ? <AudioCredits /> : null}

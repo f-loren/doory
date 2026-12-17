@@ -830,3 +830,66 @@ describe('Download dialog: the compare preview', () => {
     expect(frame.querySelector('[aria-hidden="true"] > img')?.parentElement).not.toBe(frame)
   })
 })
+
+describe('Download dialog: FrameClub editorial blocks & odd A5 warning', () => {
+  let engine: EditorEngine | null = null
+  beforeEach(() => {
+    localStorage.clear()
+    vi.mocked(downloadFiles).mockClear()
+  })
+  afterEach(() => {
+    engine?.dispose()
+    engine = null
+  })
+
+  it('warns on odd multi-page A5 documents and hides the warning when even', () => {
+    const a5Base = createBlankDocument(559, 794)
+    const p = (id: string): DocPage => ({ id, background: { type: 'solid', color: '#ffffff' }, objects: [] })
+    const odd = setup({ doc: { ...a5Base, pages: [p('p1'), p('p2'), p('p3')] } })
+    engine = odd.engine
+    expect(screen.getByTestId('odd-a5-warning')).toHaveTextContent('Numero dispari di pagine (3)')
+    odd.view.unmount()
+    odd.engine.dispose()
+
+    const even = setup({ doc: { ...a5Base, pages: [p('p1'), p('p2')] } })
+    engine = even.engine
+    expect(screen.queryByTestId('odd-a5-warning')).toBeNull()
+  })
+
+  it('shows citation/credit switches when named blocks exist and omits them only in export', async () => {
+    const a5Base = createBlankDocument(559, 794)
+    const doc: DoryDocument = {
+      ...a5Base,
+      pages: [
+        {
+          id: 'p1',
+          background: { type: 'solid', color: '#ffffff' },
+          objects: [
+            { id: 't1', type: 'rect', name: 'Titolo', left: 10, top: 10, width: 100, height: 40, fill: '#111111' },
+            { id: 'q1', type: 'rect', name: 'citazione', left: 10, top: 100, width: 100, height: 40, fill: '#aa0000' },
+            { id: 'c1', type: 'rect', name: 'crediti', left: 10, top: 200, width: 100, height: 40, fill: '#00aa00' },
+          ],
+        },
+        { id: 'p2', background: { type: 'solid', color: '#ffffff' }, objects: [] },
+      ],
+    }
+    const ctx = setup({ doc })
+    engine = ctx.engine
+    expect(screen.getByTestId('editorial-blocks-section')).toBeInTheDocument()
+    const citSwitch = screen.getByRole('switch', { name: 'Includi citazioni' })
+    const credSwitch = screen.getByRole('switch', { name: 'Includi crediti' })
+    expect(citSwitch).toBeChecked()
+    expect(credSwitch).toBeChecked()
+
+    await userEvent.click(citSwitch)
+    await pick(/Print-quality PDF/)
+    await download()
+    await waitFor(() => expect(ctx.exportPdf).toHaveBeenCalled())
+    const [pdfInput] = ctx.exportPdf.mock.calls[0]
+    expect(pdfInput.svgPages[0]).toContain('id="t1"')
+    expect(pdfInput.svgPages[0]).toContain('id="c1"')
+    expect(pdfInput.svgPages[0]).not.toContain('id="q1"')
+    // Live document still keeps all 3 objects
+    expect(ctx.engine.state.doc.pages[0].objects).toHaveLength(3)
+  })
+})

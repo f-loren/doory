@@ -46,6 +46,9 @@ export interface ExportOptions {
   imposition?: { layout: FoldLayout; signaturePages: number; binding: Binding; sides?: 'both' | 'front' | 'back' }
   /** Video and GIF: size, frame rate, quality, sound. A video format without it uses its defaults. */
   video?: VideoOptions
+  /** Export-only editorial switches: omit objects/groups named `citazione` or `crediti`. */
+  hideCitations?: boolean
+  hideCredits?: boolean
 }
 
 export interface ExportFile {

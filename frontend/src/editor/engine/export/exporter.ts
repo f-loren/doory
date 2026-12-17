@@ -4,6 +4,7 @@ import type { EditorEngine } from '../editor'
 import { canvasToBlob, renderPageToCanvas } from '../render'
 import { type ExportFile, type ExportOptions, type ExportStage, exportFormats } from './registry'
 import { type FileNaming, type FilenameStyle, unixNow } from './filenames'
+import { filterExportPages } from './layerFilters'
 import { bundleFiles } from './zip'
 import './formats'
 import './video/formats'
@@ -52,6 +53,7 @@ export async function runExport(engine: EditorEngine, input: RunExportInput): Pr
   if (!format) throw new ExportError(`Unknown export format "${input.formatId}".`)
   const pages = selectPages(engine, input.pages)
   if (pages.length === 0) throw new ExportError('Select at least one page.')
+  const filteredPages = filterExportPages(pages, input.options)
   const controller = new AbortController()
   const signal = input.signal ?? controller.signal
   // One timestamp for the whole run: every file and the ZIP carry the same seconds.
@@ -60,7 +62,7 @@ export async function runExport(engine: EditorEngine, input: RunExportInput): Pr
     const files = await format.run({
       engine,
       document: engine.state.doc,
-      pages,
+      pages: filteredPages,
       options: input.options,
       title: engine.state.title,
       naming,
