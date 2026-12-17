@@ -4,9 +4,9 @@
   z-index: 5;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--space-3);
   min-height: 0;
-  padding: 14px 14px 0;
+  padding: var(--space-3) var(--space-3) 0;
   background: var(--ed-surface);
   border-right: 1px solid var(--ed-border);
   animation: sidebar-in 0.22s var(--ed-ease);
@@ -15,8 +15,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin: 0 -14px;
-  padding: 2px 10px 8px 14px;
+  margin: 0 calc(-1 * var(--space-3));
+  padding: var(--space-1) var(--space-2) var(--space-2) var(--space-3);
   border-bottom: 1px solid var(--ed-border-light);
 }
 .sidebarTitle {
@@ -49,15 +49,15 @@
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--space-3);
   min-height: 0;
 }
 /* Tools made of sections (Text, Image, Shapes, Background) scroll as one column. */
 .sidebarScroll {
   flex: 1;
   min-height: 0;
-  margin: 0 -14px;
-  padding: 4px 14px 18px;
+  margin: 0 calc(-1 * var(--space-3));
+  padding: var(--space-1) var(--space-3) var(--space-4);
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
@@ -75,7 +75,7 @@
   position: fixed;
   inset: 0;
   z-index: calc(var(--z-drawer) - 1);
-  background: rgb(0 0 0 / 0.25);
+  background: var(--color-scrim-light);
   animation: fade 0.2s ease;
 }
 .sheet {
@@ -89,8 +89,8 @@
   max-height: min(calc(100dvh - var(--ed-rail-bottom, 0px) - 120px), 620px);
   background: var(--ed-surface);
   border-top: 1px solid var(--ed-border);
-  border-radius: 16px 16px 0 0;
-  box-shadow: 0 -4px 24px rgb(0 0 0 / 0.12);
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  box-shadow: var(--shadow-sheet);
   animation: sheet-in 0.22s var(--ed-ease);
 }
 .sheet:focus {
@@ -108,21 +108,21 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 4px 10px 8px 16px;
+  padding: var(--space-1) var(--space-3) var(--space-2) var(--space-4);
   border-bottom: 1px solid var(--ed-border-light);
 }
 .sheetBody {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--space-3);
   flex: 1;
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding-bottom: 8px;
+  padding-bottom: var(--space-2);
 }
 .sheetBody > .sidebarBody {
-  padding: 12px 14px 14px;
+  padding: var(--space-3) var(--space-4) var(--space-4);
 }
 @keyframes sheet-in {
   from {

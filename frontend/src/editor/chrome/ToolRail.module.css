@@ -10,7 +10,7 @@
   align-items: center;
   width: 80px;
   min-height: 0;
-  padding: 10px 0;
+  padding: var(--space-3) 0;
   overflow-x: hidden;
   overflow-y: auto;
   border-right: 1px solid var(--ed-border);
@@ -22,7 +22,7 @@
   flex-direction: row;
   justify-content: safe center;
   height: var(--ed-rail-bottom);
-  padding: 4px 6px calc(4px + env(safe-area-inset-bottom));
+  padding: var(--space-1) var(--space-2) calc(var(--space-1) + env(safe-area-inset-bottom));
   overflow-x: auto;
   overflow-y: hidden;
   border-top: 1px solid var(--ed-border);
@@ -37,11 +37,11 @@
   flex: none;
   flex-direction: column;
   align-items: center;
-  gap: 3px;
+  gap: var(--space-1);
   width: 72px;
   /* Leave room for a native scrollbar without changing the rail's outer width. */
   max-width: 100%;
-  padding: 6px 0 7px;
+  padding: var(--space-2) 0;
   border: none;
   border-radius: 10px;
   background: none;
@@ -91,7 +91,7 @@
 
 .rail[data-orientation='horizontal'] .entry {
   width: 60px;
-  padding: 4px 0 5px;
+  padding: var(--space-1) 0;
   font-size: 10px;
 }
 .rail[data-orientation='horizontal'] .icon {
