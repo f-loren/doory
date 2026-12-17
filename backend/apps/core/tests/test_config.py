@@ -31,6 +31,7 @@ def test_config_is_public_and_has_the_documented_shape(api):
         "google_client_id",
         "oidc_button_label",
         "oidc_button_icon",
+        "club_home_url",
         "features",
         "limits",
         "assets",
@@ -51,6 +52,7 @@ def test_config_is_public_and_has_the_documented_shape(api):
         "image_optimize",
         "signup",
         "guest_access",
+        "club_export",
     }
     assert set(body["ai"]) == {"user_providers", "offsite_notice", "background_removal"}
     assert body["exports"] == {"filename_style": "simple", "filename_timestamp": False}
@@ -250,6 +252,20 @@ def test_the_mcp_flag_follows_the_setting(api, settings):
     assert api.get(URL).json()["features"]["mcp"] is False
     settings.MCP_ENABLED = True
     assert api.get(URL).json()["features"]["mcp"] is True
+
+
+def test_club_config_flags(api, settings):
+    settings.CLUB_HOME_URL = "https://home.frameclubfirenze.org"
+    settings.CLUB_EXPORT_ENABLED = True
+    settings.LIBRARY_URL = ""
+    settings.LIBRARY_KEY = ""
+    body = api.get(URL).json()
+    assert body["club_home_url"] == "https://home.frameclubfirenze.org"
+    assert body["features"]["club_export"] is False
+
+    settings.LIBRARY_URL = "https://home.frameclubfirenze.org/doory"
+    settings.LIBRARY_KEY = "secret"
+    assert api.get(URL).json()["features"]["club_export"] is True
 
 
 def test_image_optimize_lists_the_formats_and_the_optimizers_people_may_pick(api, settings, monkeypatch):

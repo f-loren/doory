@@ -39,6 +39,7 @@ _CONFIG_SCHEMA = inline_serializer(
         "google_client_id": serializers.CharField(),
         "oidc_button_label": serializers.CharField(),
         "oidc_button_icon": serializers.CharField(),
+        "club_home_url": serializers.CharField(),
         "features": inline_serializer(
             "AppConfigFeatures",
             {
@@ -57,6 +58,9 @@ _CONFIG_SCHEMA = inline_serializer(
                 "signup": serializers.BooleanField(help_text="New accounts may be created (SIGNUP_ENABLED)."),
                 "guest_access": serializers.BooleanField(
                     help_text="Visitors may use the editor and gallery signed out (GUEST_ACCESS_ENABLED)."
+                ),
+                "club_export": serializers.BooleanField(
+                    help_text="Exports can be saved directly to the connected club archive."
                 ),
                 "image_optimize": inline_serializer(
                     "AppConfigImageOptimize",
@@ -187,6 +191,7 @@ def config(request):
             "google_client_id": settings.GOOGLE_CLIENT_ID,
             "oidc_button_label": oidc.button_label(),
             "oidc_button_icon": oidc.button_icon(),
+            "club_home_url": settings.CLUB_HOME_URL,
             "features": {
                 "stock_photos": bool(configured_stock_providers()),
                 "video": video.available(),
@@ -201,6 +206,7 @@ def config(request):
                 "image_optimize": image_optimize_config(),
                 "signup": settings.SIGNUP_ENABLED,
                 "guest_access": settings.GUEST_ACCESS_ENABLED,
+                "club_export": bool(settings.CLUB_EXPORT_ENABLED and settings.LIBRARY_URL and settings.LIBRARY_KEY),
             },
             "exports": {
                 "filename_style": settings.EXPORT_FILENAME_STYLE,

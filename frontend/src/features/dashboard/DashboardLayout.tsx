@@ -5,6 +5,7 @@ import { Link, NavLink, Outlet, useLocation, useNavigate, useSearchParams } from
 import { PageLoader } from '@/app/PageLoader'
 import { AccountMenu } from '@/features/auth/AccountMenu'
 import { AuthorCredit } from '@/features/auth/AuthorCredit'
+import { ClubBackPill } from '@/features/club/ClubBackPill'
 import { UsageMeter } from '@/features/uploads/UsageMeter'
 import { useFolders } from '@/lib/api/hooks'
 import { CreateMenu } from './CreateMenu'
@@ -97,6 +98,7 @@ export default function DashboardLayout() {
   return (
     <div className={styles.shell}>
       <aside className={styles.sidebar}>
+        <ClubBackPill variant="dashboard" className={styles.sidebarClubPill} />
         <Link to="/dashboard" className={styles.logo} aria-label={msg("Doory dashboard")}>
           <Logo height={30} />
         </Link>
@@ -119,6 +121,7 @@ export default function DashboardLayout() {
       </aside>
       <div className={styles.column}>
         <header className={styles.topbar}>
+          <ClubBackPill variant="dashboard" className={styles.mobileClubPill} />
           <Link to="/dashboard" className={styles.mobileLogo} aria-label={msg("Doory dashboard")}>
             <Logo variant="mark" height={30} />
           </Link>

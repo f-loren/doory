@@ -38,6 +38,8 @@ export interface AppConfig {
   oidc_button_label?: string
   /** Name of the button's logo in `src/assets/sso-icons/`; "" or absent: a key icon. */
   oidc_button_icon?: string
+  /** Optional return URL to FrameClub Home shown as a pill in the dashboard and editor. */
+  club_home_url?: string
   /** `background_removal` (and `ai_providers`, …) are absent on servers that predate them. */
   features: {
     stock_photos: boolean
@@ -57,6 +59,8 @@ export interface AppConfig {
     signup?: boolean
     /** Visitors may use the editor and gallery signed out (GUEST_ACCESS_ENABLED); absent means yes. */
     guest_access?: boolean
+    /** Direct export save back into FrameClub Archivio › Documenti. */
+    club_export?: boolean
   }
   limits: { max_upload_bytes: number; max_pages: number; max_document_bytes: number; realtime_max_participants?: number; bulk_fill_max_rows?: number }
   /** Files the browser downloads at run time; absent on servers that predate it. */

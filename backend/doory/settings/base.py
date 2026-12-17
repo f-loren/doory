@@ -211,6 +211,9 @@ LIBRARY_URL = env("LIBRARY_URL", default="")
 LIBRARY_KEY = env("LIBRARY_KEY", default="")
 LIBRARY_LABEL = env("LIBRARY_LABEL", default="Library")
 LIBRARY_ATTRIBUTION = env("LIBRARY_ATTRIBUTION", default="")
+# FrameClub integration: optional return URL for the top-left pill, and saving exports back to the club archive.
+CLUB_HOME_URL = env.str("CLUB_HOME_URL", default="").strip().rstrip("/")
+CLUB_EXPORT_ENABLED = env.bool("CLUB_EXPORT_ENABLED", default=False)
 # Stock videos use keys of their own, so clip searches and photo searches don't share one quota; each falls
 # back to the photo key of the same provider.
 PEXELS_VIDEO_API_KEY = env("PEXELS_VIDEO_API_KEY", default="")

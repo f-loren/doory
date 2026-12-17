@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto'
 import { screen, waitFor } from '@testing-library/react'
 import { renderApp } from '@/test/app'
-import { makeUser } from '@/test/factories'
+import { makeConfig, makeUser } from '@/test/factories'
 
 // The club has no public pages (see `app/routes.tsx`): everything leads to the sign-in page or the dashboard.
 describe('no public pages', () => {
@@ -42,5 +42,23 @@ describe('credit to the author', () => {
   it('is in the dashboard', async () => {
     renderApp('/dashboard', { user: makeUser() })
     expect(await screen.findByText(credit)).toBeInTheDocument()
+  })
+})
+
+describe('FrameClub return pill', () => {
+  it('renders in the dashboard when club_home_url is configured and hides when empty', async () => {
+    renderApp('/dashboard', {
+      user: makeUser(),
+      config: makeConfig({ club_home_url: 'https://home.frameclubfirenze.org' }),
+    })
+    const links = await screen.findAllByRole('link', { name: 'Torna a FrameClub' })
+    expect(links.length).toBeGreaterThan(0)
+    expect(links[0]).toHaveAttribute('href', 'https://home.frameclubfirenze.org')
+  })
+
+  it('does not render when club_home_url is empty', async () => {
+    renderApp('/dashboard', { user: makeUser(), config: makeConfig({ club_home_url: '' }) })
+    await screen.findByRole('navigation', { name: 'Dashboard' })
+    expect(screen.queryByRole('link', { name: 'Torna a FrameClub' })).not.toBeInTheDocument()
   })
 })
