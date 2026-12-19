@@ -46,7 +46,7 @@ export default function CreatePage() {
   }, [status, params, navigate, attempt])
 
   if (failure === 'template-missing') {
-    return <EditorProblemPage problem="not-found" extraAction={<Button variant="secondary" onClick={() => navigate('/templates')}>{msg("Browse templates")}</Button>} />
+    return <EditorProblemPage problem="not-found" extraAction={<Button variant="secondary" onClick={() => navigate('/dashboard/templates')}>{msg("Browse templates")}</Button>} />
   }
   if (failure === 'storage-full') {
     return (
