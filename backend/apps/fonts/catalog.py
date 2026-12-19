@@ -35,6 +35,7 @@ EDITOR_FONTS = (
     "Bebas Neue",
     "Roboto",
     "Cormorant Garamond",
+    "Jost",  # the FrameClub brand kit's font (BRAND_KIT_FILE), so a design that uses it never falls back
 )
 
 #: Fonts for the main scripts a Latin font does not cover, so a default install sets Arabic, Hebrew, Bangla,
