@@ -1,5 +1,6 @@
 import { msg } from '@/i18n/catalog'
 import { Link } from 'react-router-dom'
+import { createUrl } from '@/features/presets'
 import poster from '@/assets/landing/night-bloom-concert-poster.webp'
 import sale from '@/assets/landing/bold-sale-announcement.webp'
 import story from '@/assets/landing/rooftop-event-story.webp'
@@ -18,7 +19,7 @@ export function HeroCards() {
       <ul className={styles.art}>
         {CARDS.map((card) => (
           <li key={card.slug} className={card.place} style={{ width: `${card.width}rem`, height: `${card.width / card.aspect}rem`, marginLeft: `${-card.width / 2}rem` }}>
-            <Link to={`/templates/${card.slug}`} className={styles.link} aria-label={`${msg(card.label)}. Open it`}>
+            <Link to={createUrl({ template: card.slug })} className={styles.link} aria-label={`${msg(card.label)}. Open it`}>
               <span className={styles.card}>
                 <img className={styles.picture} src={card.src} alt="" width={Math.round(960 * card.aspect)} height={960} loading="eager" decoding="async" />
               </span>
