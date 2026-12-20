@@ -1,5 +1,5 @@
 import { msg } from '@/i18n/catalog'
-import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { AccountReason } from '@/types/adapter'
 import { Dialog, Tab, TabList, TabPanel, Tabs } from '@/ui'
 import { useAuth } from './AuthProvider'
@@ -45,6 +45,12 @@ export function AuthModalProvider({ children }: { children: ReactNode }) {
     for (const resolve of waiting) resolve(ok)
     setState((current) => ({ ...current, open: false }))
   }, [])
+
+  // The session can come back without this dialog's own form (single sign-on finished in the popup of the Home frame).
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (status === 'authenticated' && state.open) settle(true)
+  }, [status, state.open, settle])
 
   /** Every caller gets the outcome of the one dialog; asking again while it is open does not replace it. */
   const openAuthModal = useCallback(

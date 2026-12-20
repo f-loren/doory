@@ -1,5 +1,6 @@
 import { QueryClientProvider, type QueryClient } from '@tanstack/react-query'
 import { useState, type ReactNode } from 'react'
+import { ClubFrameBridge } from '@/features/club/frame'
 import { AuthProvider } from '@/features/auth/AuthProvider'
 import { ToastProvider } from '@/ui'
 import { createQueryClient } from './queryClient'
@@ -10,7 +11,10 @@ export function AppProviders({ children, client }: { children: ReactNode; client
   return (
     <QueryClientProvider client={client ?? fallbackClient}>
       <ToastProvider>
-        <AuthProvider>{children}</AuthProvider>
+        <AuthProvider>
+          <ClubFrameBridge />
+          {children}
+        </AuthProvider>
       </ToastProvider>
     </QueryClientProvider>
   )
