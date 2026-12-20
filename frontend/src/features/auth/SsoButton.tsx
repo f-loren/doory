@@ -14,7 +14,7 @@ import { useSsoIcon } from './ssoIcons'
  * runs the whole flow and sends the browser back to `next` (by default, this page). `note` is shown under it.
  */
 export function SsoButton({ next, note, variant = 'secondary' }: { next?: string; note?: string; variant?: ButtonVariant }) {
-  const { config } = useAuth()
+  const { config, refresh } = useAuth()
   const location = useLocation()
   const icon = useSsoIcon(config.oidc_button_icon)
   const noteId = useId()
@@ -24,7 +24,7 @@ export function SsoButton({ next, note, variant = 'secondary' }: { next?: string
       href={authApi.oidcStartUrl(next ?? `${location.pathname}${location.search}`)}
       onClick={(event) => {
         // Inside the Home frame the provider cannot load: same address, in a popup. Blocked popup: the plain link works as before.
-        if (inFrame() && openSsoPopup(new URL(event.currentTarget.href))) event.preventDefault()
+        if (inFrame() && openSsoPopup(new URL(event.currentTarget.href), refresh)) event.preventDefault()
       }}
       variant={variant}
       fullWidth
