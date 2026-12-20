@@ -3,6 +3,7 @@ import { KeyRound } from 'lucide-react'
 import { useId } from 'react'
 import { useLocation } from 'react-router-dom'
 import { authApi } from '@/lib/api'
+import { openSsoPopup, inFrame } from '@/features/club/frame'
 import { AnchorButton, type ButtonVariant } from '@/ui'
 import { useAuth } from './AuthProvider'
 import styles from './AuthForms.module.css'
@@ -21,6 +22,10 @@ export function SsoButton({ next, note, variant = 'secondary' }: { next?: string
   const button = (
     <AnchorButton
       href={authApi.oidcStartUrl(next ?? `${location.pathname}${location.search}`)}
+      onClick={(event) => {
+        // Inside the Home frame the provider cannot load: same address, in a popup. Blocked popup: the plain link works as before.
+        if (inFrame() && openSsoPopup(new URL(event.currentTarget.href))) event.preventDefault()
+      }}
       variant={variant}
       fullWidth
       leftIcon={icon ? <img src={icon} width={16} height={16} alt="" /> : <KeyRound size={16} aria-hidden="true" />}
