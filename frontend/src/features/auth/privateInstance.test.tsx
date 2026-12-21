@@ -1,4 +1,5 @@
 import { screen, waitFor, within } from '@testing-library/react'
+import { delay, http, HttpResponse } from 'msw'
 import userEvent from '@testing-library/user-event'
 import { renderApp } from '@/test/app'
 import { makeConfig, makeUser } from '@/test/factories'
@@ -49,6 +50,24 @@ describe('an open instance (the default)', () => {
   it('keeps the sign-up link on the login page', async () => {
     renderApp('/login')
     expect(await screen.findByRole('link', { name: 'Create a free account' })).toBeInTheDocument()
+  })
+})
+
+describe('while the configuration is loading', () => {
+  const never = [http.get('*/api/v1/config/', async () => { await delay('infinite'); return HttpResponse.json({}) })]
+
+  it('shows no password form and no sign-up or reset link on the login page', async () => {
+    renderApp('/login', { handlers: never })
+    expect(await screen.findByRole('heading', { name: 'Welcome back' })).toBeInTheDocument()
+    expect(screen.queryByLabelText(/^Password/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Forgot password?' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Create a free account' })).not.toBeInTheDocument()
+  })
+
+  it('shows no form on the password-reset page', async () => {
+    renderApp('/forgot-password', { handlers: never })
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    expect(screen.queryByRole('heading', { name: 'Forgot your password?' })).not.toBeInTheDocument()
   })
 })
 

@@ -35,7 +35,7 @@ export default function LoginPage() {
         <p className={styles.lead}>{msg("Log in to pick up where you left off.")}</p>
       </div>
       <LoginForm onSuccess={() => navigate(next, { replace: true })} ssoNext={next} initialError={ssoError ? ssoErrorMessage(ssoError) : undefined} />
-      {signupOpen(config) && !(config.features.oidc_login && Boolean(config.club_home_url)) ? (
+      {status !== 'loading' && signupOpen(config) && !(config.features.oidc_login && Boolean(config.club_home_url)) ? (
         <p className={styles.footer}>
           {msg("New to Doory? ")}<Link to={`/signup${nextQuery}`}>{msg("Create a free account")}</Link>
         </p>

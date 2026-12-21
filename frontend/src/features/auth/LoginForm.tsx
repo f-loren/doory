@@ -72,6 +72,9 @@ export function LoginForm({ onSuccess, onNavigate, autoFocus = true, lockedEmail
     }
   }
 
+  // The config is still the default until the server has answered: show nothing rather than a form that may vanish.
+  if (status === 'loading') return null
+
   const formNode = (
     <form className={styles.form} onSubmit={submit} noValidate aria-label={msg("Log in")}>
       {!ssoFirst && formError ? (
@@ -99,9 +102,8 @@ export function LoginForm({ onSuccess, onNavigate, autoFocus = true, lockedEmail
     </form>
   )
 
-  // Single sign-on only (PASSWORD_LOGIN_ENABLED=false): no email or password fields. Nothing until the server has said so.
+  // Single sign-on only (PASSWORD_LOGIN_ENABLED=false): no email or password fields.
   if (!passwordLogin) {
-    if (status === 'loading') return null
     const nothingToOffer = !config.features.oidc_login && !config.google_client_id
     return (
       <div className={styles.stack}>
