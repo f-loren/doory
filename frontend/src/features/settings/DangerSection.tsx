@@ -4,6 +4,7 @@ import { useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { describeFormError } from '@/features/auth/errors'
+import { passwordLoginOpen } from '@/features/auth/siteAccess'
 import { PasswordInput } from '@/features/auth/PasswordInput'
 import { authApi } from '@/lib/api'
 import { Button, Dialog, Input, useToast } from '@/ui'
@@ -13,7 +14,7 @@ import styles from './Settings.module.css'
 const DELETE_PHRASE = 'DELETE'
 
 export function DangerSection() {
-  const { user, logout, clearSession } = useAuth()
+  const { user, logout, clearSession, config } = useAuth()
   const navigate = useNavigate()
   const { toast } = useToast()
   const [open, setOpen] = useState(false)
@@ -48,7 +49,7 @@ export function DangerSection() {
       <Dialog open={open} onClose={() => setOpen(false)} title={msg("Delete your account?")} description={msg("Everything you’ve made in Doory will be erased for good.")} size="sm">
         {open ? (
           <DeleteForm
-            hasPassword={user.has_password}
+            hasPassword={user.has_password && passwordLoginOpen(config)}
             email={user.email}
             onCancel={() => setOpen(false)}
             onDeleted={() => {

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { describeFormError, ssoErrorMessage } from '@/features/auth/errors'
+import { passwordLoginOpen } from '@/features/auth/siteAccess'
 import { PasswordInput } from '@/features/auth/PasswordInput'
 import { authApi } from '@/lib/api'
 import { Badge, Button, Dialog, Input, useToast } from '@/ui'
@@ -36,7 +37,10 @@ export function SsoSection() {
 
   if (!user || (!config.features.oidc_login && !user.oidc_linked)) return null
   const linked = user.oidc_linked
-  const canDisconnect = user.has_password || user.google_linked
+  // With password sign-in off a password is no way in (and no proof of identity either: the server asks for the email).
+  const passwordLogin = passwordLoginOpen(config)
+  const hasPassword = user.has_password && passwordLogin
+  const canDisconnect = hasPassword || user.google_linked
 
   async function disconnect() {
     setBusy(true)
@@ -77,10 +81,10 @@ export function SsoSection() {
               {msg("Connect…")}</Button>
           ) : null}
         </div>
-        {linked && !canDisconnect ? <p className={styles.hint}>{msg("Set a password to be able to disconnect: it’s your only way to log in.")}</p> : null}
+        {linked && !canDisconnect && passwordLogin ? <p className={styles.hint}>{msg("Set a password to be able to disconnect: it’s your only way to log in.")}</p> : null}
       </SettingsCard>
       <Dialog open={open} onClose={() => setOpen(false)} title={msg("Connect single sign-on")} description={msg("Confirm it’s you, then log in at your sign-in provider. You’ll come back here.")} size="sm">
-        {open ? <ConnectForm hasPassword={user.has_password} onCancel={() => setOpen(false)} /> : null}
+        {open ? <ConnectForm hasPassword={hasPassword} onCancel={() => setOpen(false)} /> : null}
       </Dialog>
     </>
   )

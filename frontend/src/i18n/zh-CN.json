@@ -2656,5 +2656,6 @@
   "app.That is not the account this design belongs to. Sign in as {email} to keep saving.": "此设计属于另一个账户。请以 {email} 登录以继续保存。",
   "app.That is not the account this design belongs to.": "此设计属于另一个账户。",
   "app.Never expires": "永不到期",
-  "app.Signing in is not available on this site. Ask an administrator for help.": "本站暂不提供登录，请联系管理员。"
+  "app.Signing in is not available on this site. Ask an administrator for help.": "本站暂不提供登录，请联系管理员。",
+  "app.An account with this email address already exists. Ask an administrator to connect it to single sign-on.": "此邮箱已有账户。请联系管理员将其关联到单点登录。"
 }

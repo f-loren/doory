@@ -893,6 +893,26 @@ def test_first_sign_in_still_creates_the_account_with_password_login_off(client,
     assert signed_in_email(client) == "ada@example.com"
 
 
+def test_an_existing_password_account_is_told_to_ask_an_administrator_with_password_login_off(
+    client, provider, make_user, settings
+):
+    settings.PASSWORD_LOGIN_ENABLED = False
+    make_user("ada@example.com", is_email_verified=True)
+    assert sso_error(sign_in(client, provider)) == "oidc_account_exists_no_password"
+    assert signed_in_email(client) is None
+
+
+def test_trusting_email_still_links_an_existing_password_account_with_password_login_off(
+    client, provider, make_user, settings
+):
+    settings.PASSWORD_LOGIN_ENABLED = False
+    settings.OIDC_TRUST_EMAIL = True
+    existing = make_user("ada@example.com", is_email_verified=True)
+    assert sso_error(sign_in(client, provider)) is None
+    assert OidcIdentity.objects.get().user == existing
+    assert signed_in_email(client) == "ada@example.com"
+
+
 def test_closed_signup_lets_a_returning_user_in(client, provider, settings):
     sign_in(client, provider)
     client.post(LOGOUT)

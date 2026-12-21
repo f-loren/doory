@@ -152,7 +152,13 @@ def _oidc_find_link_or_create(claims: OidcClaims) -> tuple[User, bool]:
     user = User.objects.select_for_update().filter(email__iexact=claims.email).first()
     if user is not None:
         if not settings.OIDC_TRUST_EMAIL or user.is_staff or user.is_superuser:
-            raise OidcError("oidc_account_exists", "An account has this email; connect it from Settings.")
+            # Password sign-in off: it can't be connected from Settings, so the page says to ask an admin.
+            code = (
+                "oidc_account_exists"
+                if settings.PASSWORD_LOGIN_ENABLED
+                else "oidc_account_exists_no_password"
+            )
+            raise OidcError(code, "An account has this email; connect it from Settings.")
         if not claims.email_verified:
             raise OidcError("oidc_email_unverified", "The provider has not verified this email address.")
         if not user.is_active:
@@ -209,6 +215,12 @@ def _connect_oidc(user: User, claims: OidcClaims) -> None:
 
 def disconnect_oidc(user: User) -> None:
     """Stop OIDC accounts from signing in as `user`; refused when that would leave them no way in."""
-    if not user.has_usable_password() and not user.google_sub:
-        raise ApiError("last_sign_in_method", "Set a password first, or you won't be able to sign in.")
+    password_signs_in = user.has_usable_password() and settings.PASSWORD_LOGIN_ENABLED
+    if not password_signs_in and not user.google_sub:
+        raise ApiError(
+            "last_sign_in_method",
+            "Set a password first, or you won't be able to sign in."
+            if settings.PASSWORD_LOGIN_ENABLED
+            else "Single sign-on is the only way to sign in on this site.",
+        )
     user.oidc_identities.all().delete()

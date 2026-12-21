@@ -59,7 +59,8 @@ KEY_TYPES = {
 
 # The codes this module raises: whatever goes wrong here reaches the user as one of these. Signing in or
 # connecting an account (apps.accounts.services) adds its own: account_disabled, oidc_no_email,
-# oidc_account_exists, oidc_email_unverified, oidc_identity_in_use and oidc_account_mismatch.
+# oidc_account_exists (oidc_account_exists_no_password with PASSWORD_LOGIN_ENABLED off),
+# oidc_email_unverified, oidc_identity_in_use and oidc_account_mismatch.
 UNAVAILABLE = "oidc_unavailable"  # off, or the provider can't be reached / answered nonsense
 FAILED = "oidc_failed"  # the answer did not verify (services: or signing in kept racing another)
 CANCELLED = "oidc_cancelled"  # the user (or the provider) said no

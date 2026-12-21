@@ -3,6 +3,7 @@ import { BadgeCheck, MailWarning } from 'lucide-react'
 import { useState } from 'react'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { rateLimitMessage } from '@/features/auth/errors'
+import { passwordLoginOpen } from '@/features/auth/siteAccess'
 import { authApi, isApiError } from '@/lib/api'
 import { Badge, Button, Input, useToast } from '@/ui'
 import { SettingsCard } from './SettingsCard'
@@ -27,7 +28,7 @@ export function EmailSection() {
   }
 
   return (
-    <SettingsCard id="email" title={msg("Email")} description={msg("Used to sign in and to recover your account.")}>
+    <SettingsCard id="email" title={msg("Email")} description={passwordLoginOpen(config) ? msg("Used to sign in and to recover your account.") : undefined}>
       <Input label={msg("Email address")} value={user.email} readOnly hint={msg("To use a different address, create a new account.")} />
       <div className={styles.inline}>
         {user.is_email_verified ? (

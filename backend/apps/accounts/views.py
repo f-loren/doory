@@ -219,7 +219,8 @@ class MeView(CsrfProtectedMixin, GenericAPIView):
 def confirm_identity(user: User, data: dict) -> None:
     """Ask a signed-in user to prove it is them before a sensitive step: their password, or for accounts
     without one (Google), their email address typed out. `data` holds `password` / `confirm_email`."""
-    if user.has_usable_password():
+    # With password sign-in off a forgotten password cannot be reset, so the password is not asked for.
+    if user.has_usable_password() and settings.PASSWORD_LOGIN_ENABLED:
         _verify_password(user, data.get("password", ""), "password")
     elif data.get("confirm_email", "").strip().lower() != user.email.lower():
         raise _field_error(

@@ -19,6 +19,8 @@ export function rateLimitMessage(retryAfter: number | null): string {
 
 const SSO_ERRORS: Record<string, string> = {
   oidc_account_exists: 'An account with this email address already exists. Log in with your password, then connect single sign-on in Settings.',
+  // PASSWORD_LOGIN_ENABLED=false: "log in with your password" is no way out, an administrator has to connect the account.
+  oidc_account_exists_no_password: 'An account with this email address already exists. Ask an administrator to connect it to single sign-on.',
   oidc_email_unverified: 'Your sign-in provider hasn’t verified your email address, so it can’t be used with an existing account.',
   oidc_no_email: 'Your sign-in provider didn’t share an email address. Ask your administrator to include it.',
   oidc_identity_in_use: 'That account at your sign-in provider is already connected to another Doory account.',

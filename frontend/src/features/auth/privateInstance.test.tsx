@@ -1,4 +1,5 @@
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { renderApp } from '@/test/app'
 import { makeConfig, makeUser } from '@/test/factories'
 
@@ -85,5 +86,26 @@ describe('single sign-on only (PASSWORD_LOGIN_ENABLED=false)', () => {
     renderApp('/settings', { config: ssoOnly, user: makeUser({ has_password: true }) })
     await screen.findByRole('heading', { name: 'Settings' })
     expect(screen.queryByRole('heading', { name: 'Change password' })).not.toBeInTheDocument()
+  })
+  it('tells a visitor with an existing account to ask an administrator, not to use a password', async () => {
+    renderApp('/login?sso_error=oidc_account_exists_no_password', { config: ssoOnly })
+    expect(await screen.findByRole('alert')).toHaveTextContent('Ask an administrator to connect it to single sign-on.')
+  })
+
+  it('asks for the email, not a password, to confirm deleting the account, and drops the email lead-in', async () => {
+    renderApp('/settings', { config: ssoOnly, user: makeUser({ has_password: true, oidc_linked: true }) })
+    await screen.findByRole('heading', { name: 'Settings' })
+    expect(screen.queryByText('Used to sign in and to recover your account.')).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Delete my account…' }))
+    expect(await screen.findByLabelText('Type your email address to confirm')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Your password')).not.toBeInTheDocument()
+  })
+
+  it('offers no disconnect when single sign-on is the only way in, even with a password on file', async () => {
+    renderApp('/settings', { config: ssoOnly, user: makeUser({ has_password: true, oidc_linked: true }) })
+    const card = (await screen.findByRole('heading', { name: 'Single sign-on' })).closest('section') as HTMLElement
+    expect(card).toHaveTextContent('Connected')
+    expect(within(card).queryByRole('button', { name: 'Disconnect' })).not.toBeInTheDocument()
+    expect(card).not.toHaveTextContent('Set a password')
   })
 })
