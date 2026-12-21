@@ -50,3 +50,40 @@ describe('an open instance (the default)', () => {
     expect(await screen.findByRole('link', { name: 'Create a free account' })).toBeInTheDocument()
   })
 })
+
+describe('single sign-on only (PASSWORD_LOGIN_ENABLED=false)', () => {
+  const base = makeConfig()
+  const ssoOnly = makeConfig({ oidc_button_label: 'Entra con FrameClub', features: { ...base.features, oidc_login: true, password_login: false } })
+
+  it('shows the single sign-on button and no email, password, sign-up or reset', async () => {
+    renderApp('/login', { config: ssoOnly })
+    expect(await screen.findByRole('link', { name: 'Entra con FrameClub' })).toBeInTheDocument()
+    expect(screen.queryByLabelText('Email')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Password')).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Forgot password?' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Create a free account' })).not.toBeInTheDocument()
+  })
+
+  it.each(['/signup', '/forgot-password', '/reset-password?uid=a&token=b'])('sends %s to the login page', async (path) => {
+    const { router } = renderApp(path, { config: ssoOnly })
+    await waitFor(() => expect(router.state.location.pathname).toBe('/login'))
+    expect(await screen.findByRole('link', { name: 'Entra con FrameClub' })).toBeInTheDocument()
+  })
+
+  it('keeps where the visitor was going when it redirects', async () => {
+    const { router } = renderApp(`/signup?next=${encodeURIComponent('/design/abc')}`, { config: ssoOnly })
+    await waitFor(() => expect(router.state.location.pathname).toBe('/login'))
+    expect(router.state.location.search).toBe(`?next=${encodeURIComponent('/design/abc')}`)
+  })
+
+  it('says so when nothing else is left to sign in with', async () => {
+    renderApp('/login', { config: makeConfig({ features: { ...base.features, password_login: false } }) })
+    expect(await screen.findByRole('alert')).toHaveTextContent('Signing in is not available on this site.')
+  })
+
+  it('hides the password change in the account settings', async () => {
+    renderApp('/settings', { config: ssoOnly, user: makeUser({ has_password: true }) })
+    await screen.findByRole('heading', { name: 'Settings' })
+    expect(screen.queryByRole('heading', { name: 'Change password' })).not.toBeInTheDocument()
+  })
+})

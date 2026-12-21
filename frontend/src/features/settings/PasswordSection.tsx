@@ -4,20 +4,21 @@ import { useAuth } from '@/features/auth/AuthProvider'
 import { describeFormError } from '@/features/auth/errors'
 import { evaluatePassword } from '@/features/auth/password'
 import { PasswordInput } from '@/features/auth/PasswordInput'
+import { passwordLoginOpen } from '@/features/auth/siteAccess'
 import { authApi } from '@/lib/api'
 import { Button, useToast } from '@/ui'
 import { SettingsCard } from './SettingsCard'
 import styles from './Settings.module.css'
 
 export function PasswordSection() {
-  const { user, refresh } = useAuth()
+  const { user, refresh, config } = useAuth()
   const { toast } = useToast()
   const [current, setCurrent] = useState('')
   const [next, setNext] = useState('')
   const [busy, setBusy] = useState(false)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [formError, setFormError] = useState('')
-  if (!user) return null
+  if (!user || !passwordLoginOpen(config)) return null // the server refuses it too (PASSWORD_LOGIN_ENABLED=false)
   const hasPassword = user.has_password
 
   async function submit(event: FormEvent) {

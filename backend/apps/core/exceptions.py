@@ -102,6 +102,7 @@ def api_exception_handler(exc, context):
     if (
         response.status_code == status.HTTP_403_FORBIDDEN
         and not _is_csrf_failure(exc)
+        and not isinstance(exc, ApiError)  # a coded refusal stays 403: it is not "sign in first"
         and not context["request"].user.is_authenticated
     ):
         response.status_code = status.HTTP_401_UNAUTHORIZED

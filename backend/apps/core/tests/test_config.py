@@ -51,6 +51,7 @@ def test_config_is_public_and_has_the_documented_shape(api):
         "ai_providers",
         "image_optimize",
         "signup",
+        "password_login",
         "guest_access",
         "club_export",
     }
@@ -312,6 +313,12 @@ def test_a_private_instance_says_so(api, settings):
     settings.SIGNUP_ENABLED = False
     settings.GUEST_ACCESS_ENABLED = False
     assert (features(api)["signup"], features(api)["guest_access"]) == (False, False)
+
+
+def test_password_login_is_on_by_default_and_follows_the_switch(api, settings):
+    assert features(api)["password_login"] is True
+    settings.PASSWORD_LOGIN_ENABLED = False
+    assert features(api)["password_login"] is False
 
 
 def test_video_follows_the_server_switch(api, settings, monkeypatch):

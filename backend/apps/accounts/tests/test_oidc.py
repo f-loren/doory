@@ -885,6 +885,14 @@ def test_closed_signup_sends_a_new_user_back_with_signup_closed(client, provider
     assert signed_in_email(client) is None
 
 
+def test_first_sign_in_still_creates_the_account_with_password_login_off(client, provider, settings):
+    settings.PASSWORD_LOGIN_ENABLED = False
+    assert sso_error(sign_in(client, provider)) is None
+    user = User.objects.get(email="ada@example.com")
+    assert not user.has_usable_password()
+    assert signed_in_email(client) == "ada@example.com"
+
+
 def test_closed_signup_lets_a_returning_user_in(client, provider, settings):
     sign_in(client, provider)
     client.post(LOGOUT)

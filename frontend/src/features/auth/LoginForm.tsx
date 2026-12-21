@@ -8,6 +8,7 @@ import { describeFormError } from './errors'
 import { GoogleButton } from './GoogleButton'
 import { PasswordInput } from './PasswordInput'
 import { SsoButton } from './SsoButton'
+import { passwordLoginOpen } from './siteAccess'
 import styles from './AuthForms.module.css'
 
 export interface LoginFormProps {
@@ -32,13 +33,14 @@ export interface LoginFormProps {
 const FIELDS = ['email', 'password'] as const
 
 export function LoginForm({ onSuccess, onNavigate, autoFocus = true, lockedEmail, expectUserId, lockedSso = false, ssoNext, initialError }: LoginFormProps) {
-  const { login, google, config } = useAuth()
+  const { login, google, config, status } = useAuth()
   const [email, setEmail] = useState(lockedEmail ?? '')
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
   const [formError, setFormError] = useState(initialError ?? '')
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
-  const offerSso = !lockedEmail || lockedSso
+  const passwordLogin = passwordLoginOpen(config)
+  const offerSso = !lockedEmail || lockedSso || !passwordLogin
   const ssoFirst = offerSso && config.features.oidc_login === true && !lockedEmail
 
   async function submit(event: FormEvent) {
@@ -96,6 +98,24 @@ export function LoginForm({ onSuccess, onNavigate, autoFocus = true, lockedEmail
         {msg("Log in")}</Button>
     </form>
   )
+
+  // Single sign-on only (PASSWORD_LOGIN_ENABLED=false): no email or password fields. Nothing until the server has said so.
+  if (!passwordLogin) {
+    if (status === 'loading') return null
+    const nothingToOffer = !config.features.oidc_login && !config.google_client_id
+    return (
+      <div className={styles.stack}>
+        {formError ? (
+          <div className={styles.alert} role="alert">
+            {formError}
+          </div>
+        ) : null}
+        {nothingToOffer ? <div className={styles.alert} role="alert">{msg('Signing in is not available on this site. Ask an administrator for help.')}</div> : null}
+        <SsoButton variant="primary" next={ssoNext} note={lockedEmail ? msg('This leaves the page, so changes that aren’t saved yet may be lost.') : undefined} />
+        <GoogleButton onCredential={handleGoogle} text="signin_with" />
+      </div>
+    )
+  }
 
   if (ssoFirst) {
     return (

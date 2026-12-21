@@ -2655,5 +2655,6 @@
   "app.Logo": "Logo",
   "app.That is not the account this design belongs to. Sign in as {email} to keep saving.": "That is not the account this design belongs to. Sign in as {email} to keep saving.",
   "app.That is not the account this design belongs to.": "That is not the account this design belongs to.",
-  "app.Never expires": "Never expires"
+  "app.Never expires": "Never expires",
+  "app.Signing in is not available on this site. Ask an administrator for help.": "Signing in is not available on this site. Ask an administrator for help."
 }

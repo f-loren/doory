@@ -2655,5 +2655,6 @@
   "app.Logo": "标志",
   "app.That is not the account this design belongs to. Sign in as {email} to keep saving.": "此设计属于另一个账户。请以 {email} 登录以继续保存。",
   "app.That is not the account this design belongs to.": "此设计属于另一个账户。",
-  "app.Never expires": "永不到期"
+  "app.Never expires": "永不到期",
+  "app.Signing in is not available on this site. Ask an administrator for help.": "本站暂不提供登录，请联系管理员。"
 }

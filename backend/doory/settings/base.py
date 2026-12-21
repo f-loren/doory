@@ -197,6 +197,10 @@ OIDC_TRUST_EMAIL = env.bool("OIDC_TRUST_EMAIL", default=False)
 # SIGNUP_ENABLED=false: no new accounts, from the sign-up form or from a first Google/OIDC sign-in; existing
 # accounts still sign in, and staff add people in the admin (Users > Add user).
 SIGNUP_ENABLED = env.bool("SIGNUP_ENABLED", default=True)
+# PASSWORD_LOGIN_ENABLED=false: single sign-on (and Google, when configured) is the only way in. Email and
+# password sign-in, the sign-up form and password reset and change answer 403, and the pages are gone. A first
+# SSO sign-in still creates the account (see SIGNUP_ENABLED); the Django admin keeps its own sign-in.
+PASSWORD_LOGIN_ENABLED = env.bool("PASSWORD_LOGIN_ENABLED", default=True)
 # GUEST_ACCESS_ENABLED=false: visitors sign in before they can use the editor or browse the template gallery,
 # and there is no sitemap. Share links still open for the people they were sent to.
 GUEST_ACCESS_ENABLED = env.bool("GUEST_ACCESS_ENABLED", default=True)

@@ -29,6 +29,15 @@ def signup_closed() -> ApiError:
     return ApiError(SIGNUP_CLOSED, "Sign-up is closed on this site. Ask an administrator for an account.")
 
 
+def password_login_closed() -> ApiError:
+    """With PASSWORD_LOGIN_ENABLED off the email and password endpoints refuse; people use SSO or Google."""
+    return ApiError(
+        "password_login_disabled",
+        "Signing in with an email and password is turned off on this site. Use the single sign-on button.",
+        status_code=403,
+    )
+
+
 def build_avatar(upload, *, max_bytes: int) -> bytes:
     """Validate an uploaded image by decoding it, then return a centre-cropped 512 px square WebP."""
     processed = process_image_upload(upload, max_bytes=max_bytes, max_pixels=AVATAR_MAX_PIXELS)

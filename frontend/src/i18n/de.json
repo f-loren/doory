@@ -2655,5 +2655,6 @@
   "app.Logo": "Logo",
   "app.That is not the account this design belongs to. Sign in as {email} to keep saving.": "Dieses Design gehört zu einem anderen Konto. Melde Dich als {email} an, um weiter zu speichern.",
   "app.That is not the account this design belongs to.": "Dieses Design gehört zu einem anderen Konto.",
-  "app.Never expires": "Läuft nie ab"
+  "app.Never expires": "Läuft nie ab",
+  "app.Signing in is not available on this site. Ask an administrator for help.": "Die Anmeldung ist auf dieser Website nicht möglich. Bitte die Administration um Hilfe."
 }

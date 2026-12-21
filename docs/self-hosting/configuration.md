@@ -218,6 +218,7 @@ visitors sign in before they see anything but the sign-in page, and only staff a
 | Setting | Default | What it does |
 |---------|---------|--------------|
 | `SIGNUP_ENABLED` | `true` | `false`: nobody gets a new account on their own, from the sign-up form or from a first Google or OIDC sign-in. Existing accounts still sign in. Staff add people in the admin (`/admin/`, Users > Add user) |
+| `PASSWORD_LOGIN_ENABLED` | `true` | `false`: people come in only with single sign-on (OIDC, and Google if configured). Email and password sign-in, the sign-up form and password reset and change are gone from the pages and answer 403 from the API. A first single sign-on still creates the account unless `SIGNUP_ENABLED=false`. The Django admin (`/admin/`) keeps its own sign-in |
 | `GUEST_ACCESS_ENABLED` | `true` | `false`: visitors sign in before they use the editor or browse the template gallery, the home page opens the dashboard, and there is no sitemap. Share links still open for the people they were sent to |
 | `DJANGO_SUPERUSER_EMAIL` | | With `DJANGO_SUPERUSER_PASSWORD`: the API creates this admin account when it starts, after the migrations. An account that already exists is left as it is, password included |
 | `DJANGO_SUPERUSER_PASSWORD` | | The password of that first admin account. Change it after signing in |
