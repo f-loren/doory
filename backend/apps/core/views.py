@@ -56,6 +56,9 @@ _CONFIG_SCHEMA = inline_serializer(
                 "mcp": serializers.BooleanField(),
                 "ai_providers": serializers.BooleanField(),
                 "signup": serializers.BooleanField(help_text="New accounts may be created (SIGNUP_ENABLED)."),
+                "password_login": serializers.BooleanField(
+                    help_text="Email and password sign-in, sign-up and reset work (PASSWORD_LOGIN_ENABLED)."
+                ),
                 "guest_access": serializers.BooleanField(
                     help_text="Visitors may use the editor and gallery signed out (GUEST_ACCESS_ENABLED)."
                 ),
@@ -205,6 +208,7 @@ def config(request):
                 "ai_providers": has_server_options(),
                 "image_optimize": image_optimize_config(),
                 "signup": settings.SIGNUP_ENABLED,
+                "password_login": settings.PASSWORD_LOGIN_ENABLED,
                 "guest_access": settings.GUEST_ACCESS_ENABLED,
                 "club_export": bool(settings.CLUB_EXPORT_ENABLED and settings.LIBRARY_URL and settings.LIBRARY_KEY),
             },

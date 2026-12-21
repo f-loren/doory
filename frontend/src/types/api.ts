@@ -57,6 +57,8 @@ export interface AppConfig {
     image_optimize?: ImageOptimizeConfig | null
     /** New accounts may be created (SIGNUP_ENABLED); absent on servers that predate it, which are open. */
     signup?: boolean
+    /** Email and password sign-in, sign-up and reset work (PASSWORD_LOGIN_ENABLED); absent on servers that predate it, which have them. */
+    password_login?: boolean
     /** Visitors may use the editor and gallery signed out (GUEST_ACCESS_ENABLED); absent means yes. */
     guest_access?: boolean
     /** Direct export save back into FrameClub Archivio › Documenti. */

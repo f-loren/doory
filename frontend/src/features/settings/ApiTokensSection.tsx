@@ -4,6 +4,7 @@ import { Check, Copy, KeyRound, Trash2 } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { describeFormError } from '@/features/auth/errors'
+import { passwordLoginOpen } from '@/features/auth/siteAccess'
 import { PasswordInput } from '@/features/auth/PasswordInput'
 import { tokensApi } from '@/lib/api'
 import type { ApiToken, ApiTokenScope, IssuedApiToken } from '@/types/api'
@@ -119,8 +120,8 @@ export function ApiTokensSection() {
 }
 
 function CreateTokenForm({ scopes, onCreated }: { scopes: ApiTokenScope[]; onCreated(token: IssuedApiToken): void }) {
-  const { user } = useAuth()
-  const hasPassword = user?.has_password !== false
+  const { user, config } = useAuth()
+  const hasPassword = user?.has_password !== false && passwordLoginOpen(config)
   const [name, setName] = useState('')
   const [secret, setSecret] = useState('') // the password, or the email address for accounts without one
   const [chosen, setChosen] = useState<string[]>(DEFAULT_SCOPES)

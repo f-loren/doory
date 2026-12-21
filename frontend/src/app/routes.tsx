@@ -1,6 +1,7 @@
 import { lazy, Suspense } from 'react'
 import { Navigate, type RouteObject } from 'react-router-dom'
 import { GuestGate } from '@/features/auth/GuestGate'
+import { PasswordLoginGate } from '@/features/auth/PasswordLoginGate'
 import { RequireAuth } from '@/features/auth/RequireAuth'
 import { LocaleView } from '@/i18n/LocaleView'
 import { PageLoader } from './PageLoader'
@@ -48,9 +49,14 @@ export const routes: RouteObject[] = [
         element: localizedView(() => <AuthLayout />),
         children: [
           { path: 'login', element: localizedView(() => <LoginPage />) },
-          { path: 'signup', element: localizedView(() => <SignupPage />) },
-          { path: 'forgot-password', element: localizedView(() => <ForgotPasswordPage />) },
-          { path: 'reset-password', element: localizedView(() => <ResetPasswordPage />) },
+          {
+            element: localizedView(() => <PasswordLoginGate />),
+            children: [
+              { path: 'signup', element: localizedView(() => <SignupPage />) },
+              { path: 'forgot-password', element: localizedView(() => <ForgotPasswordPage />) },
+              { path: 'reset-password', element: localizedView(() => <ResetPasswordPage />) },
+            ],
+          },
           { path: 'verify-email', element: localizedView(() => <VerifyEmailPage />) },
         ],
       },

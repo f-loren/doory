@@ -57,6 +57,7 @@ from .services import (
     build_avatar,
     connect_oidc,
     disconnect_oidc,
+    password_login_closed,
     replace_avatar,
     sign_in_with_google,
     sign_in_with_oidc,
@@ -107,6 +108,8 @@ class RegisterView(AuthView):
     serializer_class = RegisterSerializer
 
     def post(self, request):
+        if not settings.PASSWORD_LOGIN_ENABLED:
+            raise password_login_closed()
         if not settings.SIGNUP_ENABLED:
             raise signup_closed()
         serializer = self.get_serializer(data=request.data)
@@ -129,6 +132,8 @@ class LoginView(AuthView):
     serializer_class = LoginSerializer
 
     def post(self, request):
+        if not settings.PASSWORD_LOGIN_ENABLED:
+            raise password_login_closed()
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         email = serializer.validated_data["email"]
@@ -214,7 +219,8 @@ class MeView(CsrfProtectedMixin, GenericAPIView):
 def confirm_identity(user: User, data: dict) -> None:
     """Ask a signed-in user to prove it is them before a sensitive step: their password, or for accounts
     without one (Google), their email address typed out. `data` holds `password` / `confirm_email`."""
-    if user.has_usable_password():
+    # With password sign-in off a forgotten password cannot be reset, so the password is not asked for.
+    if user.has_usable_password() and settings.PASSWORD_LOGIN_ENABLED:
         _verify_password(user, data.get("password", ""), "password")
     elif data.get("confirm_email", "").strip().lower() != user.email.lower():
         raise _field_error(
@@ -238,6 +244,8 @@ class PasswordChangeView(AuthView):
     serializer_class = PasswordChangeSerializer
 
     def post(self, request):
+        if not settings.PASSWORD_LOGIN_ENABLED:
+            raise password_login_closed()
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         user = request.user
@@ -259,6 +267,8 @@ class PasswordResetView(AuthView):
     serializer_class = PasswordResetRequestSerializer
 
     def post(self, request):
+        if not settings.PASSWORD_LOGIN_ENABLED:
+            raise password_login_closed()
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         email = serializer.validated_data["email"]
@@ -278,6 +288,8 @@ class PasswordResetConfirmView(AuthView):
     serializer_class = PasswordResetConfirmSerializer
 
     def post(self, request):
+        if not settings.PASSWORD_LOGIN_ENABLED:
+            raise password_login_closed()
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
