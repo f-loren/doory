@@ -28,7 +28,7 @@ vi.mock('../engine/export/exporter', async (importOriginal) => ({
   runExport: vi.fn(async () => [{ blob: new Blob(['x']), filename: 'Test.jpg' }]),
 }))
 
-async function mount(mode?: 'guest' | 'shared-view', doc?: DoryDocument, exportProject?: () => Promise<{ blob: Blob; filename: string }>, prepare?: (engine: EditorEngine) => void) {
+async function mount(mode?: 'guest' | 'account' | 'shared-view', doc?: DoryDocument, exportProject?: () => Promise<{ blob: Blob; filename: string }>, prepare?: (engine: EditorEngine) => void) {
   const { engine } = await setupEditor({ mode, doc })
   prepare?.(engine)
   if (exportProject) engine.adapter.exportProject = exportProject
@@ -81,8 +81,8 @@ describe('editor chrome', () => {
     const names = within(rail)
       .getAllByRole('button')
       .map((b) => b.textContent)
-    expect(names.slice(0, 5)).toEqual([t.rail.image, t.rail.text, t.rail.layers, t.rail.brand, t.rail.shapes])
-    expect(names).toEqual(expect.arrayContaining([t.rail.templates, t.rail.animate, t.rail.audio]))
+    expect(names.slice(0, 5)).toEqual([t.rail.templates, t.rail.image, t.rail.text, t.rail.layers, t.rail.brand])
+    expect(names).toEqual(expect.arrayContaining([t.rail.shapes, t.rail.animate, t.rail.audio]))
     expect(within(screen.getByTestId('ed-topbar')).queryByRole('button', { name: t.rail.text })).not.toBeInTheDocument()
   })
 
@@ -111,6 +111,18 @@ describe('editor chrome', () => {
     expect(isCommandEnabled(notes, { editor: engine, state: engine.state })).toBe(false)
     delete engine.adapter.saveToClub
     expect(isCommandEnabled(notes, { editor: engine, state: engine.state })).toBe(true)
+  })
+
+  it('saves a design as a template from the bar on the club’s instance only', async () => {
+    engine = await mount('account')
+    expect(screen.queryByRole('button', { name: t.templates.saveTemplate })).toBeNull()
+    cleanup()
+    engine.dispose()
+    engine = await mount('account', undefined, undefined, (e) => {
+      e.adapter.saveToClub = vi.fn()
+    })
+    await userEvent.click(screen.getByRole('button', { name: t.templates.saveTemplate }))
+    expect(engine.state.ui.dialog).toMatchObject({ id: 'save-template' })
   })
 
   it('keeps a tool open beside the rail while things are added from it, until its entry is pressed again', async () => {

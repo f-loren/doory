@@ -92,6 +92,16 @@ describe('applyTemplate', () => {
     expect(out?.doc.pages[2].background).toMatchObject({ type: 'solid', color: '#000000' })
   })
 
+  it('start puts every template page in place of the blank page of a new design, and keeps any other page', () => {
+    const doc = design(300, 300, false)
+    const out = applyTemplate(doc, doc.pages[0].id, template(1080, 1350, 3), 'start')
+    expect(out?.doc.pages).toHaveLength(3)
+    expect(out?.doc).toMatchObject({ width: 1080, height: 1350 })
+    expect(out?.activePageId).toBe(out?.doc.pages[0].id)
+    doc.pages[0].background = { type: 'image', src: '/media/photo.jpg' } as DoryDocument['pages'][number]['background']
+    expect(applyTemplate(doc, doc.pages[0].id, template(1080, 1350, 3), 'start')?.doc.pages).toHaveLength(4)
+  })
+
   it('an empty design takes the size of the template; one with content keeps its own', () => {
     const blank = design(300, 300, false)
     const empty = applyTemplate(blank, blank.pages[0].id, template(1080, 1080), 'replace')

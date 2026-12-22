@@ -6,6 +6,7 @@ import { PageLoader } from '@/app/PageLoader'
 import { AccountMenu } from '@/features/auth/AccountMenu'
 import { AuthorCredit } from '@/features/auth/AuthorCredit'
 import { ClubBackPill } from '@/features/club/ClubBackPill'
+import { useClub } from '@/features/club/templates/useClubTemplates'
 import { UsageMeter } from '@/features/uploads/UsageMeter'
 import { useFolders } from '@/lib/api/hooks'
 import { CreateMenu } from './CreateMenu'
@@ -23,6 +24,9 @@ const MAIN: NavItem[] = [
   { to: '/dashboard/templates', label: "Templates", icon: LayoutTemplate, end: false },
   { to: '/dashboard/my-templates', label: "My templates", icon: Bookmark, end: false },
 ]
+/** A club keeps every template on one page, right after Home. */
+const [HOME, DESIGNS, STARRED, TEMPLATES] = MAIN
+const CLUB_MAIN: NavItem[] = [HOME, TEMPLATES, DESIGNS, STARRED]
 const LIBRARY: NavItem[] = [
   { to: '/dashboard/brand', label: "Brand", icon: Palette, end: false },
   { to: '/dashboard/uploads', label: "Uploads", icon: Upload, end: false },
@@ -31,8 +35,6 @@ const FOOT: NavItem[] = [
   { to: '/dashboard/trash', label: "Trash", icon: Trash2, end: false },
   { to: '/settings', label: "Settings", icon: Settings, end: false },
 ]
-/** The tab bar on small screens has room for the main places only. */
-const TABS: NavItem[] = [...MAIN, ...LIBRARY, ...FOOT]
 const SIDEBAR_FOLDERS = 8
 
 function NavLinks({ items }: { items: NavItem[] }) {
@@ -93,6 +95,7 @@ function DashboardSearch({ initial }: { initial: string }) {
 export default function DashboardLayout() {
   usePageMeta({ noindex: true })
   const location = useLocation()
+  const main = useClub() ? CLUB_MAIN : MAIN
   const [params] = useSearchParams()
   const searchValue = location.pathname.startsWith('/dashboard/designs') ? (params.get('q') ?? '') : ''
 
@@ -105,7 +108,7 @@ export default function DashboardLayout() {
         </Link>
         <nav aria-label={msg("Dashboard")} className={styles.nav}>
           <div className={styles.group}>
-            <NavLinks items={MAIN} />
+            <NavLinks items={main} />
           </div>
           <div className={styles.group}>
             <p className={styles.groupLabel}>{msg("Library")}</p>
@@ -134,7 +137,7 @@ export default function DashboardLayout() {
           </div>
         </header>
         <nav aria-label={msg("Dashboard sections")} className={styles.tabs}>
-          {TABS.map(({ to, label, icon: Icon, end }) => (
+          {[...main, ...LIBRARY, ...FOOT].map(({ to, label, icon: Icon, end }) => (
             <NavLink key={to} to={to} end={end} className={styles.tab}>
               <Icon size={16} aria-hidden="true" />
               {msg(label)}

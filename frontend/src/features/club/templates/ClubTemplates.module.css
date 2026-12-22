@@ -1,0 +1,205 @@
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.open {
+  display: block;
+  width: 100%;
+  border-radius: var(--radius-lg);
+  user-select: none;
+}
+
+.open:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.open[aria-busy] {
+  opacity: 0.6;
+}
+
+.thumb {
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sm);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .open:hover .thumb {
+    border-color: var(--color-border-strong);
+    box-shadow: var(--shadow-md);
+  }
+}
+
+.foot {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-1);
+}
+
+.info {
+  flex: 1;
+  min-width: 0;
+}
+
+.name {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  font-size: var(--text-base);
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.meta,
+.none {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.search {
+  flex: 0 1 21rem;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+  gap: var(--space-6);
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-3);
+}
+
+.fold {
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-border);
+}
+
+.fold > summary {
+  min-height: 44px;
+  font-weight: 600;
+  line-height: 44px;
+  cursor: pointer;
+}
+
+.fold > ul {
+  padding-block: var(--space-4);
+}
+
+.removed {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.removed > li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  max-width: 32rem;
+}
+
+/* The home page: one row that scrolls sideways. */
+.strip {
+  display: flex;
+  gap: var(--space-4);
+  /* Room for the focus ring and the shadow, which the scrolling box would cut. */
+  margin: -4px;
+  padding: 4px 4px var(--space-2);
+  overflow-x: auto;
+}
+
+.strip > li {
+  flex: 0 0 11.5rem;
+}
+
+@media (max-width: 479px) {
+  .search {
+    flex-basis: 100%;
+  }
+
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-5) var(--space-4);
+  }
+
+  .strip > li {
+    flex-basis: 9.5rem;
+  }
+}
+
+/* The save dialog. */
+.save {
+  display: flex;
+  gap: var(--space-6);
+}
+
+.preview {
+  flex: 0 0 11rem;
+}
+
+.fields {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.warning {
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--color-brand-soft);
+  font-size: var(--text-sm);
+}
+
+/* A fieldset is as wide as its longest word unless told otherwise. */
+.choices {
+  min-width: 0;
+}
+
+/* Each option of the radio group is a box, pressed anywhere. */
+.choices > div > div {
+  position: relative;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-lg);
+}
+
+.choices > div > div:has(input:checked) {
+  border-color: var(--color-text);
+  box-shadow: inset 0 0 0 1px var(--color-text);
+}
+
+.choices label::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+}
+
+@media (max-width: 560px) {
+  .save {
+    flex-direction: column;
+    gap: var(--space-4);
+  }
+
+  .preview {
+    flex-basis: auto;
+    align-self: center;
+    width: 8rem;
+    text-align: center;
+  }
+}

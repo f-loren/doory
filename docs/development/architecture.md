@@ -30,6 +30,7 @@ All three backend entry points share the same code, settings and database. See t
 | `exports` | Server-side PDF, image and SVG export with headless Chromium (`purge_exports`); image optimizers (built-in, TinyPNG, Kraken.io, custom) and the optimize endpoint for browser downloads |
 | `fonts` | Font catalogue and user fonts (`sync_fonts`) |
 | `gallery` | Templates and categories (`seed_gallery`, `seed_templates`, `import_template`) |
+| `club` | Templates the members of a club save and share, only with `CLUB_EXPORT_ENABLED` |
 | `mcp` | The MCP server: tools, resources, prompts, token authentication |
 | `presets` | Size presets (`seed_size_presets`, `import_size_presets`) |
 | `sharing` | Share links, passwords, comments |
