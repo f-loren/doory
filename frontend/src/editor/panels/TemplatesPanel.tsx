@@ -165,6 +165,11 @@ export function TemplatesPanel({ close }: { close: () => void }) {
     }
   }
 
+  const ask = (choice: TemplateChoice, el: HTMLElement): void => {
+    anchor.current = el
+    setChoose(choice)
+  }
+
   const pick = (choice: TemplateChoice, el: HTMLElement): void => {
     const empty = editor.getDocument().pages.every((p) => p.objects.length === 0)
     // A template with variants always opens the menu, so the user can pick which one to bring in.
@@ -172,8 +177,7 @@ export function TemplatesPanel({ close }: { close: () => void }) {
       void apply(choice, 'replace')
       return
     }
-    anchor.current = el
-    setChoose(choice)
+    ask(choice, el)
   }
 
   const pickClub = (tpl: ClubTemplate, el: HTMLElement): void => {
@@ -186,8 +190,9 @@ export function TemplatesPanel({ close }: { close: () => void }) {
       load: async () => migrateDocument((await clubTemplatesApi.get(tpl.id)).document),
     }
     // A carousel comes in whole when there is nothing in the design yet.
-    if (tpl.page_count > 1 && isBlank(editor.getDocument())) void apply(choice, 'start')
-    else pick(choice, el)
+    if (tpl.page_count === 1) pick(choice, el)
+    else if (isBlank(editor.getDocument())) void apply(choice, 'start')
+    else ask(choice, el)
   }
 
   /** A variant replaces the active page when it is empty, and becomes a new page otherwise. */

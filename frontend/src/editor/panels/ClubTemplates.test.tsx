@@ -10,6 +10,7 @@ import type { ClubTemplate } from '@/types/api'
 import { EditorProvider } from '../EditorProvider'
 import type { EditorEngine } from '../engine/editor'
 import { setupEditor } from '../animation/testing'
+import { t } from '../strings'
 import { TemplatesPanel } from './TemplatesPanel'
 
 const template = (id: string, overrides: Partial<ClubTemplate> = {}): ClubTemplate => ({ id, title: `Template ${id}`, width: 1080, height: 1350, page_count: 1, preset: '', thumbnail_url: null, is_private: false, is_removed: false, author: 'Grace', mine: false, updated_at: '2025-06-01T00:00:00Z', ...overrides })
@@ -56,5 +57,15 @@ describe('Templates panel of a club', () => {
     await userEvent.click(within(club).getByTestId('club-template'))
     await vi.waitFor(() => expect(engine.getDocument().pages).toHaveLength(3))
     expect(engine.getDocument()).toMatchObject({ width: 1080, height: 1350 })
+  })
+
+  it('asks before bringing a carousel into a design whose page is only a picture', async () => {
+    const doc = engine.getDocument()
+    act(() => engine.applyDocument({ ...doc, pages: [{ ...doc.pages[0], background: { type: 'solid', color: '#123456' } }] }, { label: 'background' }))
+    const club = await screen.findByRole('region', { name: 'From the club' })
+    await userEvent.click(within(club).getByTestId('club-template'))
+    await userEvent.click(await screen.findByRole('menuitem', { name: t.templates.addAll(3) }))
+    await vi.waitFor(() => expect(engine.getDocument().pages).toHaveLength(4))
+    expect(engine.getDocument().pages[0].background).toMatchObject({ color: '#123456' })
   })
 })

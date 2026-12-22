@@ -236,8 +236,12 @@ def test_pictures_of_private_templates_leave_with_the_account(anna, django_captu
     shared, private = with_photo("green"), with_photo("blue")
     assert save(anna, document=shared).status_code == 201
     assert save(anna, document=shared, is_private=True).status_code == 201
-    assert save(anna, document=private, is_private=True).status_code == 201
+    made = save(anna, document=private, is_private=True).json()
     assert len(default_storage.listdir("club/files")[1]) == 2
+    design = str(design_of(anna, doc=with_photo("red")).pk)
+    with django_capture_on_commit_callbacks(execute=True):
+        assert anna.patch(f"{URL}{made['id']}/", {"design": design}, format="json").status_code == 200
+    assert len(default_storage.listdir("club/files")[1]) == 2  # blue left with the content it was in
     with django_capture_on_commit_callbacks(execute=True):
         anna.user.delete()
     [kept] = default_storage.listdir("club/files")[1]

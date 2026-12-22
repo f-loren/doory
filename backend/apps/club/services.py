@@ -13,7 +13,7 @@ from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
 from django.db import models, transaction
 
-from apps.assets.storage import delete_files_on_commit
+from apps.assets.storage import delete_files, delete_files_on_commit
 from apps.designs.models import Design, DesignVersion
 from apps.designs.services import _thumbnail_copy, create_design
 from apps.designs.validators import describe_document
@@ -47,10 +47,13 @@ def delete_unused_files_on_commit(document: dict) -> None:
     names = set(re.findall(rf"{FILES}[0-9a-f]{{64}}\.\w+", json.dumps(document)))
     owners: tuple[type[models.Model], ...] = (ClubTemplate, Design, DesignVersion)
 
+    def shown(name: str) -> bool:
+        # shortcut: reads every document once per picture, and misses one being saved right now; keep
+        # a table of the copies in use if clubs grow large.
+        return any(owner.objects.filter(document__icontains=name).exists() for owner in owners)
+
     def delete() -> None:
-        for name in names:
-            if not any(owner.objects.filter(document__icontains=name).exists() for owner in owners):
-                default_storage.delete(name)
+        delete_files(default_storage, [name for name in names if not shown(name)])
 
     transaction.on_commit(delete)
 
@@ -85,6 +88,8 @@ def with_own_files(document: dict) -> dict:
 def _fill(template: ClubTemplate, document: dict, thumbnail) -> None:
     """Put `document` (already validated) and a copy of `thumbnail` in `template`, and save it."""
     info = describe_document(document)
+    if template.is_private:
+        delete_unused_files_on_commit(template.document)
     template.document = with_own_files(document)
     template.width, template.height = info.width, info.height
     template.page_count, template.preset = info.page_count, info.preset
