@@ -15,6 +15,11 @@ export const qk = {
     usage: ['assets', 'usage'] as const,
   },
   brandKits: ['brand-kits'] as const,
+  clubTemplates: {
+    all: ['club-templates'] as const,
+    list: ['club-templates', 'list'] as const,
+    origin: (designId: string) => ['club-templates', 'origin', designId] as const,
+  },
   templates: {
     categories: ['templates', 'categories'] as const,
     lists: ['templates', 'list'] as const,

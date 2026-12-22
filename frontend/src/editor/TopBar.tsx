@@ -1,4 +1,4 @@
-import { ChevronDown, Copy, Download, History, Menu as MenuIcon, Presentation, Share2, SlidersHorizontal, Users } from 'lucide-react'
+import { ChevronDown, Copy, Download, History, LayoutTemplate, Menu as MenuIcon, Presentation, Share2, SlidersHorizontal, Users } from 'lucide-react'
 import { useContrast } from '@/lib/contrast'
 import { useSizePresets } from '@/lib/sizePresets'
 import { getPageSize } from './engine/pageSizes'
@@ -37,6 +37,8 @@ interface TopBarProps {
 
 /** Below this bar width File, Edit and View become one menu and the title moves into the left-hand group. */
 const NARROW_BAR = 760
+/** From this width there is room for “Save as template” in the bar; below it is in the File menu alone. */
+const TEMPLATE_BUTTON_BAR = 1120
 
 function TitleField({ onTitle }: { onTitle: (title: string) => void }) {
   const editor = useEditor()
@@ -292,6 +294,7 @@ export function TopBar({ start, end, onTitle, onPresent }: TopBarProps) {
     }
   }
   const stills = stillsOnly(editor)
+  const saveTemplate = stills && mode === 'account' && !readOnly
   const notesDownloads: MenuItem[] = stills ? [] : [cmd('file.notesMarkdown'), cmd('file.notesText')]
   const fileItems: MenuItem[] = readOnly
     ? [cmd('file.download'), ...notesDownloads]
@@ -301,6 +304,7 @@ export function TopBar({ start, end, onTitle, onPresent }: TopBarProps) {
         cmd('file.bulkCreate'),
         cmd('file.history'),
         cmd('file.save'),
+        ...(saveTemplate ? [cmd('file.saveTemplate')] : []),
         { id: 'f1', separator: true },
         cmd('page.add', t.menu.newPage),
         { id: 'f2', separator: true },
@@ -412,6 +416,12 @@ export function TopBar({ start, end, onTitle, onPresent }: TopBarProps) {
         </div>
         {!narrow ? endTools.map((p) => <EndTool key={p.id} panel={p} open={openId === p.id} onToggle={() => toggle(p.id)} />) : null}
         {end ? <div className={styles.end}>{end}</div> : null}
+        {saveTemplate && barWidth >= TEMPLATE_BUTTON_BAR ? (
+          <button type="button" className={`${ed.btn} ${styles.shareSecondary} ${styles.share}`} data-testid="ed-save-template" onPointerEnter={() => preloadDialog('save-template')} onFocus={() => preloadDialog('save-template')} onClick={() => editor.openDialog('save-template')}>
+            <LayoutTemplate size={15} aria-hidden="true" />
+            {t.templates.saveTemplate}
+          </button>
+        ) : null}
         <ShareMenu onPresent={onPresent} />
         <Tooltip label="Esporta o salva in FrameClub">
           <button

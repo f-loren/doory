@@ -1478,6 +1478,12 @@ const english = {
     savedSelection: 'Saved selection as your template',
     selectionTooLarge: 'The selection is too large to save as a template',
     saveFailed: 'Couldn’t save the template in this browser',
+    selectionFailed: 'Couldn’t save the selection as a template',
+    saveTemplate: 'Save as template',
+    club: 'From the club',
+    onlyMine: 'Only mine',
+    noneSaved: 'None yet. Choose “Save as template” to keep this design here.',
+    doory: 'Doory’s templates',
   },
   brand: {
     gateTitle: 'Keep your brand in one place',

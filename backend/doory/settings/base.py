@@ -44,6 +44,7 @@ INSTALLED_APPS = [
     "apps.apitokens",
     "apps.mcp",
     "apps.ai",
+    "apps.club",
 ]
 
 MIDDLEWARE = [
