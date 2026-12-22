@@ -60,6 +60,19 @@ describe('Doory inside the Home frame', () => {
     expect(new URL(String(url)).searchParams.get('next')).toBe('/dashboard?cornice=popup')
   })
 
+  it('tells the Home that it is ready, only inside the frame', async () => {
+    const post = vi.spyOn(window.parent, 'postMessage').mockImplementation(() => undefined)
+    const ready = () => post.mock.calls.filter(([data]) => (data as { frameclub?: string } | null)?.frameclub === 'pronto')
+    const { unmount } = renderApp('/login', { config })
+    await screen.findByRole('link', { name: 'Entra con FrameClub' })
+    expect(ready()).toHaveLength(0)
+    unmount()
+    inFrame()
+    renderApp('/login', { config })
+    await screen.findByRole('link', { name: 'Entra con FrameClub' })
+    expect(ready()).toHaveLength(1)
+  })
+
   it('is a plain link outside the frame', async () => {
     const open = vi.spyOn(window, 'open')
     document.addEventListener('click', (event) => event.preventDefault(), { once: true }) // jsdom cannot navigate
