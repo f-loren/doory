@@ -11,7 +11,7 @@ import { createMemoryAdapter } from '../dev/memoryAdapter'
 import { EditorProvider } from '../EditorProvider'
 import { EditorEngine } from '../engine/editor'
 import { saveLastExport } from '../engine/export/choices'
-import { downloadFiles } from '../engine/export/exporter'
+import { downloadFiles, runExport } from '../engine/export/exporter'
 import { DEFAULT_EXPORT_OPTIONS } from '../engine/export/registry'
 import { t } from '../strings'
 import { DownloadDialog } from './DownloadDialog'
@@ -19,7 +19,10 @@ import { ComparePreview } from './download/ComparePreview'
 import { OptimizerCard } from './download/OptimizerCard'
 import type { ImageOptimizeInfo, OptimizeImageInput, OptimizedImage } from '@/types/adapter'
 
-vi.mock('../engine/export/exporter', async (importOriginal) => ({ ...(await importOriginal<typeof import('../engine/export/exporter')>()), downloadFiles: vi.fn() }))
+vi.mock('../engine/export/exporter', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../engine/export/exporter')>()
+  return { ...real, downloadFiles: vi.fn(), runExport: vi.fn(real.runExport) }
+})
 
 type ExportPdf = NonNullable<ReturnType<typeof createMemoryAdapter>['adapter']['exportPdf']>
 
@@ -709,7 +712,7 @@ describe('Download dialog: pictures', () => {
 
   it('when the server fails, downloads the browser file and says so', async () => {
     const ctx = withServer(story(), async () => {
-      throw new ApiError({ status: 503, code: 'export_busy', message: 'Busy' })
+      throw new ApiError({ status: 503, code: 'optimizer_failed', message: 'Broken' })
     })
     engine = ctx.engine
     await download()
@@ -950,5 +953,268 @@ describe('Download dialog: FrameClub editorial blocks & odd A5 warning', () => {
       'href',
       'https://home.frameclubfirenze.org/archivio/documenti?c=gruppo/Fanzine',
     )
+  })
+})
+
+describe('Download dialog: out of a phone, on the club’s instance', () => {
+  let engine: EditorEngine | null = null
+  let share: ReturnType<typeof vi.fn<(data: ShareData) => Promise<void>>>
+  let saveToClub: ReturnType<typeof vi.fn<NonNullable<ReturnType<typeof createMemoryAdapter>['adapter']['saveToClub']>>>
+
+  const optimizeImage = vi.fn(async (input: OptimizeImageInput): Promise<OptimizedImage> => ({ blob: new Blob(['small'], { type: 'image/png' }), format: input.format, width: 1080, height: 1440, quality: 82, bytesBefore: 9000, optimizer: 'x', optimized: true, warnings: [] }))
+
+  beforeEach(() => {
+    localStorage.clear()
+    optimizeImage.mockClear()
+    vi.mocked(runExport).mockClear()
+    vi.mocked(downloadFiles).mockClear()
+    share = vi.fn(async () => undefined)
+    Object.assign(navigator, { share, canShare: () => true })
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('max-width: 640px'), addEventListener: () => undefined, removeEventListener: () => undefined }))
+    saveToClub = vi.fn(async ({ filename, folder }) => ({ nome: filename, cartella: folder, percorso: `frame/${folder}/${filename}`, url: `https://home.example.org/${folder}` }))
+  })
+  afterEach(() => {
+    engine?.dispose()
+    engine = null
+    vi.unstubAllGlobals()
+    for (const key of ['share', 'canShare', 'userAgentData']) Reflect.deleteProperty(navigator, key)
+  })
+
+  function open(pages = 4, optimizers?: NonNullable<ReturnType<typeof createMemoryAdapter>['adapter']['imageOptimize']>['optimizers']) {
+    const base = createBlankDocument(1080, 1440)
+    const doc: DoryDocument = { ...base, pages: Array.from({ length: pages }, (_, i): DocPage => ({ id: `p${i}`, background: { type: 'solid', color: '#ffffff' }, objects: [] })) }
+    const handle = createMemoryAdapter()
+    handle.adapter.saveToClub = saveToClub
+    if (optimizers) Object.assign(handle.adapter, { optimizeImage, imageOptimize: { formats: ['png', 'jpg', 'webp', 'avif'], optimizers, default: optimizers[0].id } })
+    engine = new EditorEngine({ adapter: handle.adapter, document: doc, meta: { id: 'c-1', title: 'Uscita', mode: 'account' }, ephemeral: true })
+    render(
+      <EditorProvider engine={engine} portalRoot={document.body}>
+        <DownloadDialog />
+      </EditorProvider>,
+    )
+    return engine
+  }
+  const button = (name: RegExp | string) => screen.getByRole('button', { name })
+  const readyToShare = async (name: string) => {
+    await waitFor(() => expect(button(name)).toBeEnabled(), { timeout: 4000 })
+    return button(name)
+  }
+  const saveAll = async () => {
+    await waitFor(() => expect(button(/^Salva in FrameClub/)).toBeEnabled(), { timeout: 4000 })
+    await userEvent.click(button(/^Salva in FrameClub/))
+  }
+  const offline = () => new ApiError({ status: 0, code: 'network_error', message: 'offline' })
+  const savedPages = () => saveToClub.mock.calls.map(([input]) => Number(input.filename.match(/(\d+)\.\w+$/)?.[1]))
+  const sharedNames = (call: number) => share.mock.calls[call][0].files?.map((f) => f.name)
+
+  it('makes the pictures first, then hands them over one by one, without a ZIP', async () => {
+    open()
+    expect(button(/^Preparo 1 di 4/)).toBeDisabled()
+    await userEvent.click(await readyToShare('Condividi 4 immagini'))
+    expect(sharedNames(0)).toHaveLength(4)
+    expect(share.mock.calls[0][0].files?.every((f) => f.type.startsWith('image/'))).toBe(true)
+    expect(downloadFiles).not.toHaveBeenCalled()
+  })
+
+  it('a tap leaves a page out, and with none left there is nothing to share', async () => {
+    open(2)
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Pagina 1' }))
+    await userEvent.click(await readyToShare("Condividi l'immagine"))
+    expect(sharedNames(0)).toHaveLength(1)
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Pagina 2' }))
+    expect(screen.getByText('Scegli almeno una pagina')).toBeInTheDocument()
+    expect(button(/^Salva in FrameClub/)).toBeDisabled()
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Pagina 1' }))
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Pagina 2' }))
+    await readyToShare('Condividi 2 immagini')
+  })
+
+  it.each([
+    [10, 'Condividi 10 immagini'],
+    [11, 'Condividi le prime 10 di 11'],
+  ])('Chrome takes 10 files at a time: %i pages', async (pages, label) => {
+    Object.assign(navigator, { userAgentData: {} })
+    open(pages)
+    await userEvent.click(await readyToShare(label))
+    expect(sharedNames(0)).toHaveLength(10)
+    if (pages > 10) {
+      await userEvent.click(await readyToShare("Condividi l'ultima"))
+      expect(sharedNames(1)).toHaveLength(1)
+      await readyToShare(label)
+    }
+  })
+
+  it('a phone that refuses more than ten gets them ten at a time; closing the sheet is not a failure', async () => {
+    share.mockRejectedValueOnce(new DOMException('no', 'NotAllowedError')).mockRejectedValueOnce(new DOMException('closed', 'AbortError'))
+    const eng = open(12)
+    await userEvent.click(await readyToShare('Condividi 12 immagini'))
+    await userEvent.click(await readyToShare('Condividi le prime 10 di 12'))
+    expect(button('Condividi le prime 10 di 12')).toBeEnabled()
+    expect(eng.state.toasts).toHaveLength(0)
+  })
+
+  it('without a share sheet the download is the main button', async () => {
+    Reflect.deleteProperty(navigator, 'share')
+    open()
+    await userEvent.click(button('Scarica ZIP'))
+    await waitFor(() => expect(downloadFiles).toHaveBeenCalledTimes(1), { timeout: 4000 })
+    expect(vi.mocked(downloadFiles).mock.calls[0][0][0].filename).toMatch(/\.zip$/)
+  })
+
+  it('FrameClub gets every picture on its own; after a dropped connection only the missing ones go again', async () => {
+    const ok = saveToClub.getMockImplementation()
+    let calls = 0
+    saveToClub.mockImplementation(async (input) => {
+      if (++calls === 3) throw new ApiError({ status: 0, code: 'network_error', message: 'offline' })
+      return ok!(input)
+    })
+    open()
+    await saveAll()
+    await waitFor(() => expect(screen.getByTestId('club-save-result')).toHaveTextContent('Salvate 2 su 4'), { timeout: 4000 })
+    expect(screen.getByTestId('club-save-result')).toHaveTextContent('Mancano le pagine 3, 4: la connessione si è interrotta')
+    await userEvent.click(within(screen.getByTestId('club-save-result')).getByRole('button'))
+    await waitFor(() => expect(screen.getByTestId('club-save-result')).toHaveTextContent('4 immagini in Grafiche'))
+    const names = saveToClub.mock.calls.map(([input]) => input.filename)
+    expect(names).toHaveLength(5)
+    expect(names[3]).toBe(names[2])
+    expect(new Set(names).size).toBe(4)
+    expect(names.every((name) => !name.endsWith('.zip'))).toBe(true)
+  })
+
+  it('when not even the first one arrives, Try again saves again instead of downloading', async () => {
+    saveToClub.mockRejectedValueOnce(new ApiError({ status: 0, code: 'network_error', message: 'offline' }))
+    open(1)
+    await saveAll()
+    await userEvent.click(within(await screen.findByTestId('export-problem')).getByRole('button', { name: t.print.retry }))
+    await waitFor(() => expect(saveToClub).toHaveBeenCalledTimes(2))
+    expect(downloadFiles).not.toHaveBeenCalled()
+  })
+
+  it('says when the pictures can’t be made, and tries again', async () => {
+    vi.mocked(runExport).mockRejectedValueOnce(new Error('rotto'))
+    open(1)
+    await userEvent.click(within(await screen.findByTestId('export-problem')).getByRole('button', { name: t.print.retry }))
+    await readyToShare("Condividi l'immagine")
+  })
+
+  it('one export at a time: saving stops the pictures being made, and they are made again after it', async () => {
+    let running = 0
+    let most = 0
+    const real = vi.mocked(runExport).getMockImplementation()!
+    vi.mocked(runExport).mockImplementation(async (eng, input) => {
+      // An aborted run is over for this count at once, as it is for the pages still to draw.
+      const over = () => running--
+      running++
+      input.signal?.addEventListener('abort', over, { once: true })
+      await new Promise((resolve) => setTimeout(resolve, 60))
+      most = Math.max(most, running)
+      const files = await real(eng, input)
+      if (!input.signal?.aborted) over()
+      input.signal?.removeEventListener('abort', over)
+      return files
+    })
+    open(2)
+    await waitFor(() => expect(runExport).toHaveBeenCalledTimes(1))
+    await userEvent.click(button(/^Salva in FrameClub/))
+    await waitFor(() => expect(saveToClub).toHaveBeenCalledTimes(2))
+    await readyToShare('Condividi 2 immagini')
+    expect(most).toBe(1)
+    expect(runExport).toHaveBeenCalledTimes(3)
+    vi.mocked(runExport).mockImplementation(real)
+  })
+
+  it('pictures at hand are not made again after a save', async () => {
+    open(2)
+    await readyToShare('Condividi 2 immagini')
+    await saveAll()
+    await waitFor(() => expect(screen.getByTestId('club-save-result')).toHaveTextContent('2 immagini'))
+    await new Promise((resolve) => setTimeout(resolve, 600))
+    expect(runExport).toHaveBeenCalledTimes(1)
+    expect(button('Condividi 2 immagini')).toBeEnabled()
+  })
+
+  it('Cancel before the first picture leaves saves nothing and says so', async () => {
+    const real = vi.mocked(runExport).getMockImplementation()!
+    let finish = (): void => undefined
+    vi.mocked(runExport).mockImplementationOnce((eng, input) => new Promise((resolve) => (finish = () => resolve(real(eng, { ...input, signal: undefined })))))
+    const eng = open(1)
+    await userEvent.click(button(/^Salva in FrameClub/))
+    await userEvent.click(button(t.print.cancel))
+    finish()
+    await waitFor(() => expect(eng.state.toasts.at(-1)?.message).toBe(t.print.cancelled))
+    expect(saveToClub).not.toHaveBeenCalled()
+  })
+
+  it('Cancel lets the picture on its way arrive, and Try again sends none twice', async () => {
+    const ok = saveToClub.getMockImplementation()
+    let arrive = (): void => undefined
+    saveToClub.mockImplementationOnce(async (input) => ok!(input)).mockImplementationOnce((input) => new Promise((resolve) => (arrive = () => resolve(ok!(input)))))
+    open(4)
+    await saveAll()
+    await waitFor(() => expect(screen.getByTestId('export-stage')).toHaveTextContent('Salvo 2 di 4'))
+    expect(screen.getByRole('checkbox', { name: 'Pagina 4' }).closest('[inert]')).not.toBeNull()
+    await userEvent.click(button(t.print.cancel))
+    expect(screen.getByTestId('export-stage')).toHaveTextContent('Finisco la 2 di 4')
+    arrive()
+    await waitFor(() => expect(screen.getByTestId('club-save-result')).toHaveTextContent('Salvate 2 su 4'))
+    await userEvent.click(within(screen.getByTestId('club-save-result')).getByRole('button'))
+    await waitFor(() => expect(screen.getByTestId('club-save-result')).toHaveTextContent('4 immagini'))
+    expect(savedPages()).toEqual([1, 2, 3, 4])
+  })
+
+  it('what a dropped connection left behind survives a change by someone else', async () => {
+    const ok = saveToClub.getMockImplementation()
+    saveToClub.mockImplementationOnce(async (input) => ok!(input)).mockRejectedValueOnce(offline())
+    const eng = open(2)
+    await saveAll()
+    await waitFor(() => expect(screen.getByTestId('club-save-result')).toHaveTextContent('Manca la pagina 2'))
+    act(() => {
+      void eng.applyRemoteDocument({ ...eng.state.doc, pages: eng.state.doc.pages.map((p) => ({ ...p, background: { type: 'solid', color: '#ff0000' } })) })
+    })
+    expect(screen.getByTestId('club-save-result')).toHaveTextContent('Salvate 1 su 2')
+  })
+
+  it('with pages left out, more than four missing are counted, not listed', async () => {
+    const ok = saveToClub.getMockImplementation()
+    saveToClub.mockImplementationOnce(async (input) => ok!(input)).mockRejectedValueOnce(offline())
+    open(7)
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Pagina 2' }))
+    await saveAll()
+    await waitFor(() => expect(screen.getByTestId('club-save-result')).toHaveTextContent('Mancano 5 pagine, dalla 3 in poi'))
+  })
+
+  it('Try again uses the choices as they are now', async () => {
+    saveToClub.mockRejectedValueOnce(offline())
+    open(3)
+    await saveAll()
+    const problem = await screen.findByTestId('export-problem')
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Pagina 1' }))
+    await readyToShare('Condividi 2 immagini')
+    await userEvent.click(within(problem).getByRole('button', { name: t.print.retry }))
+    await waitFor(() => expect(screen.getByTestId('club-save-result')).toHaveTextContent('2 immagini in Grafiche'))
+    expect(savedPages()).toEqual([1, 2, 3])
+  })
+
+  it('FrameClub takes no AVIF: the window says so', async () => {
+    open(2, [{ id: 'local', name: 'Local', formats: ['png', 'jpg', 'webp', 'avif'] }] as never)
+    await userEvent.click(button(new RegExp(t.dialog.downloadMoreSettings)))
+    await userEvent.click(screen.getByRole('radio', { name: /AVIF/ }))
+    await readyToShare('Condividi 2 immagini')
+    expect(button(/^Salva in FrameClub/)).toBeDisabled()
+    expect(button(/^Salva in FrameClub/)).toHaveTextContent('non accetta i file AVIF')
+  })
+
+  it.each([
+    [false, true],
+    [true, false],
+  ])('an optimizer that sends the pictures outside (%s) gets nothing before a tap', async (sendsOffsite, asked) => {
+    saveLastExport({ formatId: 'png', options: { ...DEFAULT_EXPORT_OPTIONS, optimize: true, optimizer: 'x' } })
+    open(2, [{ id: 'x', name: 'X', formats: ['png', 'jpg', 'webp', 'avif'], sendsOffsite }] as never)
+    if (asked) await readyToShare('Condividi 2 immagini')
+    else {
+      expect(button('Scarica ZIP')).toBeEnabled()
+      await new Promise((resolve) => setTimeout(resolve, 900))
+    }
+    expect(optimizeImage.mock.calls.length > 0).toBe(asked)
   })
 })

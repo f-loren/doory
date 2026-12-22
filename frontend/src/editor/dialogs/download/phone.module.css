@@ -1,0 +1,217 @@
+/* The export window on a phone (club's instance): pages to swipe, rows of things to do, one big button under the thumb. */
+
+.tiles {
+  display: flex;
+  gap: 16px;
+  margin: 0 calc(-1 * var(--space-5));
+  padding: 6px var(--space-5);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.tiles::-webkit-scrollbar {
+  display: none;
+}
+.tile {
+  position: relative;
+  flex: none;
+  max-width: 100%;
+  border-radius: 6px;
+  box-shadow: 0 0 0 1px var(--color-border-strong);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+label.tile {
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.tile input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.on {
+  box-shadow:
+    0 0 0 2px var(--color-surface-raised),
+    0 0 0 4px var(--color-text);
+}
+.off .picture {
+  opacity: 0.4;
+}
+.tile:has(input:focus-visible) {
+  box-shadow: var(--focus-ring);
+}
+.picture {
+  display: block;
+  height: 212px;
+  max-width: 100%;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--color-bg-muted);
+}
+.picture img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.badge {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 26px;
+  padding: 0 9px;
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: 600 14px / 1 var(--font-sans);
+  pointer-events: none;
+}
+.on .badge {
+  padding-left: 6px;
+  background: var(--color-cta);
+  color: var(--color-on-cta);
+}
+
+.note {
+  margin: 0;
+  color: var(--color-text-muted);
+  font: 400 14px / 1.4 var(--font-sans);
+}
+
+.rows {
+  display: flex;
+  flex-direction: column;
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 64px;
+  padding: 10px 0;
+  border: 0;
+  border-top: 1px solid var(--color-border);
+  background: transparent;
+  color: var(--color-text);
+  text-align: left;
+}
+button.row {
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+button.row:active:not(:disabled) {
+  background: var(--color-bg-muted);
+}
+button.row:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+button.row:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+.rowIcon {
+  display: grid;
+  flex: none;
+}
+.ok {
+  color: var(--color-success);
+}
+.bad {
+  color: var(--color-danger);
+}
+.rowText {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.rowText strong {
+  display: block;
+  font: 600 16px / 1.3 var(--font-sans);
+}
+.rowText small {
+  display: block;
+  color: var(--color-text-muted);
+  font: 400 14px / 1.35 var(--font-sans);
+}
+.row a {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  min-height: 44px;
+  color: var(--color-text);
+  font: 600 15px / 1 var(--font-sans);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.row > button {
+  --btn-h: 44px;
+  border-radius: 999px;
+}
+.chevron {
+  flex: none;
+  transition: transform var(--duration-fast) var(--ease-out);
+}
+.row[aria-expanded='true'] .chevron {
+  transform: rotate(90deg);
+}
+
+/* The settings shared with the computer's window, with targets a finger can hit. */
+.more,
+.held {
+  display: contents;
+}
+.more button,
+.more label {
+  min-height: 44px;
+}
+/* iPhones zoom into a field with smaller text, and stay there. */
+.more input {
+  font-size: 16px;
+}
+
+.foot {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.main {
+  --btn-h: 52px;
+  width: 100%;
+  font-size: 17px;
+  font-weight: 600;
+  touch-action: manipulation;
+}
+/* While the pictures are made the button fills up; it stays readable, unlike a faded one. */
+.main.working:disabled {
+  background: linear-gradient(90deg, var(--color-cta) var(--done), color-mix(in srgb, var(--color-cta) 30%, var(--color-surface)) var(--done));
+  color: var(--color-text);
+  opacity: 1;
+}
+.main:active:not(:disabled) {
+  background: var(--color-cta-hover);
+}
+.foot .note {
+  text-align: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chevron {
+    transition: none;
+  }
+}

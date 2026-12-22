@@ -1,13 +1,14 @@
-import { CircleCheck, Code, Copy, Download, FolderUp, Info } from 'lucide-react'
-import { type ReactNode, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { CircleCheck, Code, Copy, Download, FileArchive, FolderUp, Info, RotateCw, Share, SlidersHorizontal, TriangleAlert } from 'lucide-react'
+import { type CSSProperties, type ReactNode, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { ClubSaveFolder, ClubSaveResult } from '@/types/adapter'
 import { useLocale } from '@/i18n/useLocale'
 import { getLocale } from '@/i18n/locale'
 import { useSizePresets } from '@/lib/sizePresets'
 import { usePersistedState } from '@/lib/usePersistedState'
+import { useMediaQuery } from '@/ui/hooks'
 import { useEditor, useEditorState } from '../context'
 import { safeMultiplier } from '../engine/render'
-import { DEFAULT_EXPORT_OPTIONS, type ExportOptions, type ExportStage, type QualityPreset, exportFilename, exportFormats, exportPageFilename, pageFilename, parsePageRange, sanitizeFilename } from '../engine/export/registry'
+import { DEFAULT_EXPORT_OPTIONS, type ExportFile, type ExportOptions, type ExportStage, type QualityPreset, exportFilename, exportFormats, exportPageFilename, pageFilename, parsePageRange, sanitizeFilename } from '../engine/export/registry'
 import { type PageSelection, copyPageAsPng, downloadFiles, pickPages, runExport } from '../engine/export/exporter'
 import { detectEditorialBlocks, isA5PortraitSize, isA5SpreadSize } from '../engine/export/layerFilters'
 import { designPreset, loadLastExport, optimizesByDefault, saveLastExport } from '../engine/export/choices'
@@ -39,17 +40,36 @@ import { FormatPicker } from './download/FormatPicker'
 import { MoreSettings } from './download/MoreSettings'
 import { OptimizerCard } from './download/OptimizerCard'
 import { PageThumbs } from './download/PageThumbs'
+import { ActionRow, PagePicker, StatusRow } from './download/PhoneExport'
 import { type Purpose, purposesFor } from './download/purposes'
 import { PurposeCards } from './download/PurposeCards'
 import { QualityControl } from './download/QualityControl'
 import { SizeField } from './download/SizeField'
+import { CHROME_SHARE_LIMIT, canShare, shareFiles, shareLimit } from './download/share'
+import { type PreparedRequest, usePrepared } from './download/usePrepared'
 import { usePreview } from './download/usePreview'
 import printStyles from './print/print.module.css'
 import styles from './dialogs.module.css'
 import dl from './download/download.module.css'
+import ph from './download/phone.module.css'
 
 type Scope = 'all' | 'current' | 'range'
+/** The action "Try again" repeats, with the settings as they are by then. */
+type Retry = 'download' | 'club' | 'copy'
 const TIMESTAMP = ['off', 'on'] as const
+const CLUB_REFUSES = 'FrameClub non accetta i file AVIF: scegli un altro formato.'
+/** A phone, also when it is held sideways. */
+const PHONE = '(max-width: 640px), (pointer: coarse) and (max-height: 500px)'
+
+/** What reached FrameClub, and what still has to when the connection dropped half way. */
+interface ClubSave {
+  /** The export it belongs to: another one starts from nothing. */
+  request: string
+  doc: unknown
+  saved: ClubSaveResult[]
+  left: { file: ExportFile; page: number }[]
+  problem: ExportFailure | null
+}
 
 /** What the dialog starts on: the format asked for, the design's own size, the last download, or PNG. */
 function startingPoint(editor: ReturnType<typeof useEditor>, asked: unknown, purposes: Purpose[]): { formatId: string; options: ExportOptions; purpose: string | null } {
@@ -72,6 +92,7 @@ export function DownloadDialog({ props }: { props?: Record<string, unknown> } = 
   const allFormats = useSyncExternalStore(exportFormats.subscribe, exportFormats.getSnapshot)
   // The club's dialog: the use, the folder and two buttons; everything else waits under "More settings".
   const short = stillsOnly(editor)
+  const phone = useMediaQuery(PHONE) && short
   const formats = allFormats.filter((f) => (!f.available || f.available(editor)) && !(short && f.controls.video))
   const doc = useEditorState((s) => s.doc)
   const catalogue = useSizePresets()
@@ -88,7 +109,7 @@ export function DownloadDialog({ props }: { props?: Record<string, unknown> } = 
   const [range, setRange] = useState('')
   const [progress, setProgress] = useState<number | null>(null)
   const [stage, setStage] = useState<ExportStage | undefined>()
-  const [failure, setFailure] = useState<{ id: number; value: ExportFailure } | null>(null)
+  const [failure, setFailure] = useState<{ id: number; value: ExportFailure; retry: Retry } | null>(null)
   const [zoom, setZoom] = useState<Zoom>('fit')
   const [moreOpen, setMoreOpen] = useState(false)
   const [apiOpen, setApiOpen] = useState(false)
@@ -100,6 +121,7 @@ export function DownloadDialog({ props }: { props?: Record<string, unknown> } = 
   const [stamp, setStamp] = usePersistedState<(typeof TIMESTAMP)[number]>('doory-export-filename-timestamp', namingDefault?.timestamp ? 'on' : 'off', TIMESTAMP)
   const [exampleUnix] = useState(unixNow)
   const abort = useRef<AbortController | null>(null)
+  const closed = useRef(false)
   const failures = useRef(0)
   /** Video formats: where the section draws its buttons, and whether a video is being made or shown (the choices above are held still). */
   const [footerSlot, setFooterSlot] = useState<HTMLElement | null>(null)
@@ -120,6 +142,7 @@ export function DownloadDialog({ props }: { props?: Record<string, unknown> } = 
   const activePageId = useEditorState((s) => s.activePageId)
   // The pages that will be exported, in document order.
   const chosenPages = useMemo(() => (rangeInvalid ? [] : pickPages(doc, activePageId, selected)), [doc, activePageId, selected, rangeInvalid])
+  const chosenIndexes = useMemo(() => new Set(chosenPages.map((p) => p.index)), [chosenPages])
   const chosen = chosenPages.map(({ page }) => getPageSize(doc, page.id))
   const size = chosen[0] ?? editor.pageSizeOf(editor.state.activePageId)
   const mixed = chosen.some((s) => !sameSize(s, size))
@@ -128,11 +151,14 @@ export function DownloadDialog({ props }: { props?: Record<string, unknown> } = 
   const oddA5Warning = chosenPages.length > 1 && chosenPages.length % 2 !== 0 && !mixed && isA5PortraitSize(size)
   const video = format?.controls.video === true
   const canClubSave = !!editor.adapter.saveToClub && !video
+  /** The archive takes no AVIF. */
+  const clubRefuses = format?.id === 'avif'
   const [clubFolder, setClubFolder] = useState<ClubSaveFolder>(() =>
     isA5PortraitSize(size) || isA5SpreadSize(size) ? 'Fanzine' : 'Grafiche',
   )
-  const [clubBusy, setClubBusy] = useState(false)
-  const [clubSaved, setClubSaved] = useState<ClubSaveResult | null>(null)
+  /** Which file is on its way to FrameClub, of how many (0: they are still being made). */
+  const [clubBusy, setClubBusy] = useState<{ at: number; of: number; stopping?: boolean } | null>(null)
+  const [clubSave, setClubSave] = useState<ClubSave | null>(null)
   const printing = format?.controls.print === true
   const folded = printing && fold.layout !== 'normal'
   const raster = format?.controls.optimize ? (format.id as RasterFormat) : null
@@ -157,7 +183,8 @@ export function DownloadDialog({ props }: { props?: Record<string, unknown> } = 
   const shownPage = doc.pages[shownIndex] ?? null
   const shownSize = shownPage ? getPageSize(doc, shownPage.id) : size
   const rasterFormats = formats.filter((f) => f.controls.optimize).map((f) => f.id as RasterFormat)
-  const preview = usePreview({ engine: editor, page: shownPage, size: shownSize, format: raster, options, formats: rasterFormats })
+  // On a phone the preview isn't shown, and the sizes it estimates only under More settings.
+  const preview = usePreview({ engine: editor, page: phone && !moreOpen ? null : shownPage, size: shownSize, format: raster, options, formats: rasterFormats })
 
   const info = editor.adapter.imageOptimize
   const optimizers = info?.optimizers ?? []
@@ -198,9 +225,9 @@ export function DownloadDialog({ props }: { props?: Record<string, unknown> } = 
     if (p.print) changePrint(applyPreset(p.print, print))
   }
 
-  const fail = (error: unknown): void => {
+  const fail = (error: unknown, retry: Retry): void => {
     failures.current += 1
-    setFailure({ id: failures.current, value: describeExportFailure(error) })
+    setFailure({ id: failures.current, value: describeExportFailure(error), retry })
   }
 
   const editorialOpts = {
@@ -211,8 +238,9 @@ export function DownloadDialog({ props }: { props?: Record<string, unknown> } = 
     ? { ...options, ...editorialOpts, bleedMm: folded ? 0 : print.bleedMm, cropMarks: folded ? false : print.cropMarks, imposition: folded ? { layout: fold.layout as 'booklet' | 'book', signaturePages: fold.signaturePages, binding: fold.binding, sides: fold.sides } : undefined }
     : { ...options, ...editorialOpts, size: raster ? sizeText : options.size }
 
+  const ready = !!format && !rangeInvalid && sizeValid && foldValid
   const download = async (): Promise<void> => {
-    if (!format || rangeInvalid || !sizeValid || !foldValid) return
+    if (!format || !ready) return
     setFailure(null)
     setProgress(0)
     setStage(undefined)
@@ -239,55 +267,135 @@ export function DownloadDialog({ props }: { props?: Record<string, unknown> } = 
       editor.closeDialog()
     } catch (err) {
       if (isCancellation(err)) editor.toast(t.print.cancelled)
-      else fail(err)
+      else fail(err, 'download')
       setProgress(null)
     }
   }
 
-  const saveToClub = async (): Promise<void> => {
-    if (!format || !editor.adapter.saveToClub || rangeInvalid || !sizeValid || !foldValid) return
+  const request = JSON.stringify({ formatId: format?.id ?? '', pages: selected, options: effective, filenames: { style: nameStyle, timestamp: stamp === 'on' } } satisfies PreparedRequest)
+
+  // Sharing from a phone: the files are made as soon as the settings are right, since the sheet only opens straight from
+  // a tap. An optimizer outside this server is never asked before the person does something: there, only the download.
+  const offsite = !!raster && options.optimize === true && !!optimizers.find((o) => o.id === (options.optimizer ?? info?.default))?.sendsOffsite
+  // The PDF the server prints is not made ahead either: it would start by itself, and again at every choice.
+  const sharing = phone && !offsite && !format?.server && canShare(null)
+  // Held while something else runs: one export at a time, on the phone and on the server.
+  const prepared = usePrepared(editor, doc, sharing && ready ? request : null, busy)
+  const [limit, setLimit] = useState(shareLimit)
+  const [shared, setShared] = useState<{ files: ExportFile[]; count: number } | null>(null)
+  const sent = shared !== null && shared.files === prepared.files ? shared.count : 0
+  const batch = prepared.files?.slice(sent, sent + limit) ?? null
+  const shareable = sharing && canShare(batch)
+  const preparing = sharing && ready && !prepared.files && !prepared.error
+  // Its own message, so that a preparation that fails doesn't cover what a tap did.
+  const unprepared = useMemo(() => (prepared.error ? describeExportFailure(prepared.error) : null), [prepared.error])
+
+  const share = async (): Promise<void> => {
+    const all = prepared.files
+    if (!all || !batch) return
     setFailure(null)
-    setClubSaved(null)
-    setClubBusy(true)
+    try {
+      if (!(await shareFiles(batch))) return
+      const count = sent + batch.length
+      setShared({ files: all, count: count >= all.length ? 0 : count })
+      if (format) saveLastExport({ formatId: format.id, options: effective })
+      if (sent === 0) for (const note of prepared.notes) editor.toast(note)
+    } catch {
+      if (batch.length > CHROME_SHARE_LIMIT) setLimit(CHROME_SHARE_LIMIT)
+      else editor.toast('Il telefono non ha accettato i file. Usa «Scarica tutto».', 'error')
+    }
+  }
+
+  /** Saves every file on its own. `resume`: goes on from the ones a dropped connection left behind. */
+  const saveToClub = async (resume?: ClubSave): Promise<void> => {
+    if (!format || !editor.adapter.saveToClub || (!resume && (!ready || clubRefuses))) return
+    setFailure(null)
+    setClubSave(null)
+    setClubBusy({ at: 0, of: 0 })
     setProgress(0)
     setStage(undefined)
     const controller = new AbortController()
     abort.current = controller
     const notes: string[] = []
+    const saved = [...(resume?.saved ?? [])]
+    let left = resume?.left ?? []
     try {
-      const out = await runExport(editor, {
-        formatId: format.id,
-        pages: selected,
-        options: effective,
-        onProgress: (fraction, next) => {
-          setProgress(fraction * 0.9)
-          setStage(next)
-        },
-        onNote: (note) => notes.push(note),
-        signal: controller.signal,
-        filenames: { style: nameStyle, timestamp: stamp === 'on' },
-      })
-      const file = out[0]
-      if (!file) throw new Error('Nessun file esportato.')
-      setProgress(0.95)
-      setStage('uploading')
-      const res = await editor.adapter.saveToClub({
-        file: file.blob,
-        filename: file.filename,
-        folder: clubFolder,
-        signal: controller.signal,
-      })
-      setClubSaved(res)
-      saveLastExport({ formatId: format.id, options: effective })
-      editor.toast(`Salvato in FrameClub › ${res.cartella}`, 'success')
+      if (!resume) {
+        if (prepared.files) notes.push(...prepared.notes)
+        const files =
+          prepared.files ??
+          (await runExport(editor, {
+            ...(JSON.parse(request) as PreparedRequest),
+            bundle: false,
+            onProgress: (fraction, next) => {
+              setProgress(fraction * 0.5)
+              setStage(next)
+            },
+            onNote: (note) => notes.push(note),
+            signal: controller.signal,
+          }))
+        if (controller.signal.aborted) throw new DOMException('Aborted', 'AbortError')
+        if (files.length === 0) throw new Error('Nessun file esportato.')
+        left = files.map((file, i) => ({ file, page: (chosenPages[i]?.index ?? i) + 1 }))
+      }
+      const of = saved.length + left.length
+      // Cancel lets the file on its way arrive: cut off, it might be there all the same, and "Try again" would send it twice.
+      // shortcut: a connection that drops after the archive took a file still sends it twice, until the archive knows a file it already has.
+      while (left.length > 0 && !controller.signal.aborted) {
+        setClubBusy({ at: saved.length + 1, of })
+        setProgress(0.5 + (saved.length / of) * 0.5)
+        const { file } = left[0]
+        saved.push(await editor.adapter.saveToClub({ file: file.blob, filename: file.filename, folder: resume?.saved[0]?.cartella ?? clubFolder }))
+        left = left.slice(1)
+      }
+      if (saved.length > 0) setClubSave({ request, doc, saved, left, problem: null })
+      if (left.length === 0) saveLastExport({ formatId: format.id, options: effective })
+      if (left.length > 0) {
+        if (closed.current) editor.toast(`Salvate ${saved.length} su ${of} in FrameClub`)
+      } else if (!phone || closed.current || editor.state.doc !== doc) {
+        // On a phone the row says it, and a toast would cover the button to share.
+        editor.toast(of > 1 ? `${of} immagini salvate in FrameClub › ${saved[0].cartella}` : `Salvato in FrameClub › ${saved[0].cartella}`, 'success')
+      }
       for (const note of notes) editor.toast(note)
     } catch (err) {
       if (isCancellation(err)) editor.toast(t.print.cancelled)
-      else fail(err)
+      else if (saved.length > 0) {
+        setClubSave({ request, doc, saved, left, problem: describeExportFailure(err) })
+        if (closed.current) editor.toast(`Salvate ${saved.length} su ${saved.length + left.length} in FrameClub`, 'error')
+      } else {
+        fail(err, 'club')
+        if (closed.current) editor.toast(describeExportFailure(err).message, 'error')
+      }
     } finally {
-      setClubBusy(false)
+      setClubBusy(null)
       setProgress(null)
     }
+  }
+  // Another choice of pages, format or folder, or a change of the design, is something new to save; what a dropped
+  // connection left behind stays to be finished, also when someone else changes the design meanwhile.
+  const club = clubSave && clubSave.request === request && (clubSave.doc === doc || clubSave.left.length > 0) && clubSave.saved[0].cartella === clubFolder ? clubSave : null
+  const missing = club?.left.map((l) => l.page) ?? []
+  const why = club?.problem ? (club.problem.kind === 'offline' ? ': la connessione si è interrotta' : `. ${club.problem.message}`) : ''
+  const clubMissing =
+    missing.length === 0 ? null : missing.length === 1 ? `Manca la pagina ${missing[0]}${why}` : missing.length < 5 ? `Mancano le pagine ${missing.join(', ')}${why}` : `Mancano ${missing.length} pagine, dalla ${missing[0]} in poi${why}`
+
+  const clubTitle = club ? `Salvate ${club.saved.length} su ${club.saved.length + club.left.length}` : ''
+  const clubRetry = club ? (
+    <Button size="sm" icon={<RotateCw size={16} />} onClick={() => void saveToClub(club)} disabled={busy}>
+      {t.print.retry}
+    </Button>
+  ) : null
+  const clubLink = (label: string): ReactNode =>
+    club ? (
+      <a href={club.saved[0].url} target="_blank" rel="noreferrer">
+        {label}
+      </a>
+    ) : null
+
+  const togglePage = (index: number): void => {
+    const next = doc.pages.flatMap((_, i) => (chosenIndexes.has(i) !== (i === index) ? [i + 1] : []))
+    setScope(next.length === total ? 'all' : 'range')
+    setRange(next.join(', '))
   }
 
   const copy = async (): Promise<void> => {
@@ -296,11 +404,17 @@ export function DownloadDialog({ props }: { props?: Record<string, unknown> } = 
       await copyPageAsPng(editor)
       editor.toast(t.dialog.downloadCopied, 'success')
     } catch (err) {
-      fail(err)
+      fail(err, 'copy')
     }
   }
 
+  const cancel = (): void => {
+    abort.current?.abort()
+    setClubBusy((b) => b && { ...b, stopping: true })
+  }
+
   const close = (): void => {
+    closed.current = true
     abort.current?.abort()
     editor.closeDialog()
   }
@@ -339,7 +453,7 @@ export function DownloadDialog({ props }: { props?: Record<string, unknown> } = 
       return (
         <>
           <b>{t.dialog.downloadFiles(files, format.label)}</b>
-          {zipped ? ` ${t.dialog.downloadInZip}` : ''}
+          {zipped && !short ? ` ${t.dialog.downloadInZip}` : ''}
           {pixels && !mixed ? ` · ${pixels.width} × ${pixels.height}` : ''}
           {totalBytes !== undefined ? (
             <>
@@ -366,7 +480,6 @@ export function DownloadDialog({ props }: { props?: Record<string, unknown> } = 
     )
   }
 
-  const chosenIndexes = useMemo(() => new Set(chosenPages.map((p) => p.index)), [chosenPages])
   const aside = (
     <section className={dl.preview} aria-label={t.dialog.downloadPreview}>
       <div className={dl.previewBar}>
@@ -393,7 +506,7 @@ export function DownloadDialog({ props }: { props?: Record<string, unknown> } = 
   )
 
   const otherFormats = formats.filter((f) => !f.controls.optimize)
-  const downloadLabel = busy ? t.dialog.downloadWorking : zipped ? t.dialog.downloadNFiles(files) : t.dialog.downloadButton
+  const downloadLabel = busy ? t.dialog.downloadWorking : zipped ? (short ? 'Scarica ZIP' : t.dialog.downloadNFiles(files)) : t.dialog.downloadButton
 
   const fileControls = (
     <>
@@ -453,6 +566,249 @@ export function DownloadDialog({ props }: { props?: Record<string, unknown> } = 
     </>
   )
 
+  const oddWarning = oddA5Warning ? (
+    <small className={`${dl.hint} ${dl.warn}`} role="status" data-testid="odd-a5-warning">
+      <Info size={14} aria-hidden="true" />
+      <span>{`Numero dispari di pagine (${chosenPages.length}): per la rivista A5 da stampare servono pagine pari.`}</span>
+    </small>
+  ) : null
+
+  const pageOptions = (
+    <>
+      {printing ? (
+        <>
+          <small className={printStyles.summary} data-testid="print-summary">
+            {describeSizes(chosen, doc.unit)}
+          </small>
+          <FoldSection value={fold} onChange={setFold} pages={chosen.length} valid={foldValid} size={size} />
+          <PrintSection settings={print} onChange={changePrint} sizes={chosen} unit={doc.unit} server={format?.server === true} folded={folded} />
+        </>
+      ) : null}
+
+      {editorial.hasCitations || editorial.hasCredits ? (
+        <section className={dl.section} data-testid="editorial-blocks-section">
+          <h3 className={dl.label}>Blocchi editoriali</h3>
+          {editorial.hasCitations ? <Switch label="Includi citazioni" checked={includeCitations} onChange={setIncludeCitations} /> : null}
+          {editorial.hasCredits ? <Switch label="Includi crediti" checked={includeCredits} onChange={setIncludeCredits} /> : null}
+        </section>
+      ) : null}
+    </>
+  )
+
+  const fileSettings = (
+    <>
+      <div className={styles.field}>
+        <span>{t.dialog.downloadPages}</span>
+        <Segmented
+          label={t.dialog.downloadPages}
+          value={scope}
+          onChange={setScope}
+          options={[
+            { value: 'all', label: `${t.dialog.downloadAllPages} (${total})` },
+            { value: 'current', label: t.dialog.downloadCurrentPage },
+            { value: 'range', label: t.dialog.downloadRange },
+          ]}
+        />
+        {scope === 'range' ? (
+          <>
+            <input className={styles.input} value={range} placeholder={t.dialog.downloadRangeHint} aria-label={t.dialog.downloadRange} aria-invalid={rangeInvalid} onChange={(e) => setRange(e.target.value)} />
+            {rangeInvalid && range ? (
+              <small className={styles.error} role="alert">
+                {t.dialog.downloadRangeInvalid}
+              </small>
+            ) : null}
+          </>
+        ) : null}
+        {zipped ? <small className={styles.muted}>{t.dialog.downloadZip}</small> : null}
+      </div>
+
+      <div className={styles.field}>
+        <span>{t.dialog.downloadNames}</span>
+        <Segmented
+          label={t.dialog.downloadNames}
+          value={nameStyle}
+          onChange={setNameStyle}
+          options={[
+            { value: 'simple', label: t.dialog.downloadNamesSimple },
+            { value: 'structured', label: t.dialog.downloadNamesStructured },
+          ]}
+        />
+        {nameStyle === 'structured' ? <Switch label={t.dialog.downloadNamesTimestamp} checked={stamp === 'on'} onChange={(v) => setStamp(v ? 'on' : 'off')} /> : null}
+        <small className={styles.muted} data-testid="download-filename">
+          {t.dialog.downloadNamesExample(exampleName())}
+        </small>
+      </div>
+
+      {format?.controls.transparent ? <Switch label={t.dialog.downloadTransparent} hint={t.dialog.downloadTransparentHint} checked={options.transparent} onChange={(v) => patch({ transparent: v })} /> : null}
+      {raster && serverConverts(editor.adapter, raster) ? <Switch label={t.dialog.downloadMetadata} hint={t.dialog.downloadMetadataHint} checked={options.stripMetadata !== false} onChange={(v) => patch({ stripMetadata: v })} /> : null}
+      {raster === 'jpg' && serverConverts(editor.adapter, 'jpg') ? <Switch label={t.dialog.downloadProgressive} hint={t.dialog.downloadProgressiveHint} checked={options.progressive === true} onChange={(v) => patch({ progressive: v })} /> : null}
+    </>
+  )
+
+  const outcome = (
+    <>
+      {busy ? (
+        <div className={styles.field}>
+          <div role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round((progress ?? 0) * 100)} aria-label={t.dialog.downloadWorking} className={styles.progress}>
+            <div style={{ width: `${Math.max(4, (progress ?? 0) * 100)}%` }} />
+          </div>
+          {clubBusy?.at || stage ? (
+            <p className={printStyles.stage} role="status" data-testid="export-stage">
+              {clubBusy?.at ? (clubBusy.stopping ? `Finisco la ${clubBusy.at} di ${clubBusy.of}, poi mi fermo` : `Salvo ${clubBusy.at} di ${clubBusy.of} in FrameClub`) : stage ? t.print.stage[stage] : null}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+      {failure ? <ExportProblem key={failure.id} failure={failure.value} onRetry={() => void { download, club: saveToClub, copy }[failure.retry]()} /> : null}
+    </>
+  )
+
+  const clubFolderChoice = canClubSave ? (
+    <section className={dl.section} data-testid="club-save-section">
+      <h3 className={dl.label}>Archivio FrameClub</h3>
+      <Segmented
+        label="Cartella FrameClub"
+        value={clubFolder}
+        onChange={setClubFolder}
+        options={[
+          { value: 'Fanzine', label: 'Fanzine' },
+          { value: 'Grafiche', label: 'Grafiche' },
+        ]}
+      />
+      {clubRefuses ? (
+        <small className={`${dl.hint} ${dl.warn}`}>
+          <Info size={14} aria-hidden="true" />
+          <span>{CLUB_REFUSES}</span>
+        </small>
+      ) : club && !phone ? (
+        <small className={`${dl.hint} ${clubMissing ? dl.warn : dl.ok}`} role="status" data-testid="club-save-result">
+          {clubMissing ? <Info size={14} aria-hidden="true" /> : <CircleCheck size={14} aria-hidden="true" />}
+          <span>
+            {clubMissing ? `${clubTitle}. ${clubMissing} ` : club.saved.length > 1 ? `${club.saved.length} immagini salvate in ${club.saved[0].cartella} · ` : `Salvato «${club.saved[0].nome}» in ${club.saved[0].cartella} · `}
+            {clubMissing ? clubRetry : clubLink('Apri in FrameClub')}
+          </span>
+        </small>
+      ) : null}
+    </section>
+  ) : null
+
+  // What is being made is what the choices say until it is done.
+  const locked = videoLocked || busy
+
+  if (phone) {
+    const images = format?.mime !== 'application/pdf'
+    const what = !images ? 'il PDF' : files === 1 ? "l'immagine" : `${files} immagini`
+    const later = (prepared.files?.length ?? 0) - sent
+    const main =
+      sharing && shareable ? (
+        <>
+          <Button
+            variant="primary"
+            className={`${ph.main} ${preparing ? ph.working : ''}`}
+            style={{ '--done': `${Math.round(prepared.fraction * 100)}%` } as CSSProperties}
+            icon={<Share size={20} />}
+            onClick={() => void share()}
+            disabled={!prepared.files || busy}
+          >
+            {preparing
+              ? files > 1 && images
+                ? `Preparo ${Math.min(files, Math.round(prepared.fraction * files) + 1)} di ${files}`
+                : 'Preparo il file'
+              : sent > 0
+                ? later === 1
+                  ? "Condividi l'ultima"
+                  : `Condividi le altre ${Math.min(later, limit)}`
+                : later > limit
+                  ? `Condividi le prime ${limit} di ${later}`
+                  : `Condividi ${what}`}
+          </Button>
+          <p className={ph.note}>
+            {!ready
+              ? chosenPages.length === 0
+                ? 'Scegli almeno una pagina'
+                : 'Controlla le altre impostazioni'
+              : unprepared
+                ? 'I file non sono pronti'
+                : !prepared.files
+                  ? 'Un attimo, poi si può condividere'
+                  : later > limit
+                    ? `Questo telefono ne accetta ${limit} per volta, poi le altre ${later - limit}`
+                    : images
+                      ? 'Poi scegli Instagram, WhatsApp o le tue foto'
+                      : 'Poi scegli a chi mandarlo'}
+          </p>
+        </>
+      ) : (
+        <Button variant="primary" className={ph.main} icon={<Download size={20} />} onClick={() => void download()} disabled={busy || !ready}>
+          {downloadLabel}
+        </Button>
+      )
+    return (
+      <Dialog
+        sheet
+        title="Esporta"
+        onClose={close}
+        footer={
+          <div className={ph.foot}>
+            {busy ? (
+              <Button className={ph.main} onClick={cancel} disabled={clubBusy?.stopping}>
+                {t.print.cancel}
+              </Button>
+            ) : (
+              main
+            )}
+          </div>
+        }
+      >
+        <div className={dl.side}>
+          <div inert={busy} className={ph.held}>
+            <PagePicker pages={doc.pages} chosen={chosenIndexes} onToggle={togglePage} />
+          </div>
+          <p className={ph.note} data-testid="download-summary">
+            {format ? t.dialog.downloadFiles(files, format.label) : ''}
+            {pixels && !mixed ? `, ${pixels.width} × ${pixels.height}` : ''}
+            {total > 1 ? '. Tocca una pagina per lasciarla fuori' : ''}
+          </p>
+          {oddWarning}
+          {outcome}
+          {unprepared && !failure ? <ExportProblem failure={unprepared} onRetry={prepared.retry} /> : null}
+          <div className={ph.rows}>
+            {!canClubSave ? null : club && clubMissing ? (
+              <StatusRow testId="club-save-result" tone="bad" icon={<TriangleAlert size={22} />} title={clubTitle} hint={clubMissing}>
+                {clubRetry}
+              </StatusRow>
+            ) : club ? (
+              <StatusRow testId="club-save-result" tone="ok" icon={<CircleCheck size={22} />} title={club.saved.length > 1 ? 'Salvate in FrameClub' : 'Salvato in FrameClub'} hint={club.saved.length > 1 ? `${club.saved.length} immagini in ${club.saved[0].cartella}` : `«${club.saved[0].nome}» in ${club.saved[0].cartella}`}>
+                {clubLink('Apri')}
+              </StatusRow>
+            ) : (
+              <ActionRow
+                icon={<FolderUp size={22} />}
+                title="Salva in FrameClub"
+                hint={clubRefuses ? CLUB_REFUSES : `${files > 1 && images ? 'Immagini separate, in' : 'Nella cartella'} ${clubFolder}`}
+                onClick={() => void saveToClub()}
+                disabled={busy || !ready || clubRefuses}
+              />
+            )}
+            {shareable ? (
+              <ActionRow icon={<FileArchive size={22} />} title={zipped ? 'Scarica tutto' : t.dialog.downloadButton} hint={zipped ? 'Un file ZIP con le immagini' : exampleName()} onClick={() => void download()} disabled={busy || !ready} />
+            ) : null}
+            <ActionRow icon={<SlidersHorizontal size={22} />} title={t.dialog.downloadMoreSettings} hint="Formato, qualità, nomi, cartella" aria-expanded={moreOpen} onClick={() => setMoreOpen((o) => !o)} />
+          </div>
+          {moreOpen ? (
+            <div className={ph.more} inert={busy}>
+              <PurposeCards purposes={purposes} value={purpose} onPick={pickPurpose} />
+              {fileControls}
+              {pageOptions}
+              {clubFolderChoice}
+              {fileSettings}
+            </div>
+          ) : null}
+        </div>
+      </Dialog>
+    )
+  }
+
   return (
     <Dialog
       title={t.dialog.downloadTitle}
@@ -473,18 +829,18 @@ export function DownloadDialog({ props }: { props?: Record<string, unknown> } = 
               </Button>
             ) : null}
             {busy ? (
-              <Button onClick={() => abort.current?.abort()}>{t.print.cancel}</Button>
+              <Button onClick={cancel} disabled={clubBusy?.stopping}>{t.print.cancel}</Button>
             ) : (
               <Button icon={<Copy size={16} />} onClick={() => void copy()}>
                 {t.dialog.downloadCopy}
               </Button>
             )}
             {canClubSave ? (
-              <Button icon={<FolderUp size={16} />} onClick={() => void saveToClub()} disabled={busy || rangeInvalid || !format || !sizeValid || !foldValid}>
+              <Button icon={<FolderUp size={16} />} onClick={() => void saveToClub(clubMissing && club ? club : undefined)} disabled={busy || !ready || clubRefuses}>
                 {clubBusy ? 'Salvataggio…' : 'Salva in FrameClub'}
               </Button>
             ) : null}
-            <Button variant="primary" icon={<Download size={16} />} onClick={() => void download()} disabled={busy || rangeInvalid || !format || !sizeValid || !foldValid}>
+            <Button variant="primary" icon={<Download size={16} />} onClick={() => void download()} disabled={busy || !ready}>
               {downloadLabel}
             </Button>
           </>
@@ -492,114 +848,24 @@ export function DownloadDialog({ props }: { props?: Record<string, unknown> } = 
       }
     >
       <div className={dl.side}>
-        <fieldset className={dl.plain} disabled={videoLocked} style={videoLocked ? { opacity: 0.6 } : undefined}>
+        <fieldset className={dl.plain} disabled={locked} style={locked ? { opacity: 0.6 } : undefined}>
           <PurposeCards purposes={purposes} value={purpose} onPick={pickPurpose} />
         </fieldset>
 
         {short ? null : fileControls}
 
-        {printing ? (
-          <>
-            <small className={printStyles.summary} data-testid="print-summary">
-              {describeSizes(chosen, doc.unit)}
-            </small>
-            <FoldSection value={fold} onChange={setFold} pages={chosen.length} valid={foldValid} size={size} />
-            <PrintSection settings={print} onChange={changePrint} sizes={chosen} unit={doc.unit} server={format?.server === true} folded={folded} />
-          </>
-        ) : null}
-
-        {oddA5Warning ? (
-          <small className={`${dl.hint} ${dl.warn}`} role="status" data-testid="odd-a5-warning">
-            <Info size={14} aria-hidden="true" />
-            <span>{`Numero dispari di pagine (${chosenPages.length}): per la rivista A5 da stampare servono pagine pari.`}</span>
-          </small>
-        ) : null}
-
-        {editorial.hasCitations || editorial.hasCredits ? (
-          <section className={dl.section} data-testid="editorial-blocks-section">
-            <h3 className={dl.label}>Blocchi editoriali</h3>
-            {editorial.hasCitations ? <Switch label="Includi citazioni" checked={includeCitations} onChange={setIncludeCitations} /> : null}
-            {editorial.hasCredits ? <Switch label="Includi crediti" checked={includeCredits} onChange={setIncludeCredits} /> : null}
-          </section>
-        ) : null}
-
-        {canClubSave ? (
-          <section className={dl.section} data-testid="club-save-section">
-            <h3 className={dl.label}>Archivio FrameClub</h3>
-            <Segmented
-              label="Cartella FrameClub"
-              value={clubFolder}
-              onChange={setClubFolder}
-              options={[
-                { value: 'Fanzine', label: 'Fanzine' },
-                { value: 'Grafiche', label: 'Grafiche' },
-              ]}
-            />
-            {clubSaved ? (
-              <small className={`${dl.hint} ${dl.ok}`} role="status" data-testid="club-save-result">
-                <CircleCheck size={14} aria-hidden="true" />
-                <span>
-                  {`Salvato «${clubSaved.nome}» in ${clubSaved.cartella} · `}
-                  <a href={clubSaved.url} target="_blank" rel="noreferrer">
-                    Apri in FrameClub
-                  </a>
-                </span>
-              </small>
-            ) : null}
-          </section>
-        ) : null}
-
+        <div inert={busy} className={ph.held}>
+          {pageOptions}
+          {oddWarning}
+          {clubFolderChoice}
+        </div>
         {video ? <AudioCredits /> : null}
         {video && format ? <LazyVideoSection format={format.id as VideoFormat} pages={chosenPages} rangeInvalid={rangeInvalid} footer={footerSlot} onLockChange={setVideoLocked} /> : null}
 
-        <div inert={videoLocked} style={videoLocked ? { opacity: 0.6 } : undefined}>
+        <div inert={locked} style={locked ? { opacity: 0.6 } : undefined}>
           <MoreSettings open={moreOpen} onToggle={() => setMoreOpen((o) => !o)} summary={moreSummary.join(', ')}>
             {short ? fileControls : null}
-            <div className={styles.field}>
-              <span>{t.dialog.downloadPages}</span>
-              <Segmented
-                label={t.dialog.downloadPages}
-                value={scope}
-                onChange={setScope}
-                options={[
-                  { value: 'all', label: `${t.dialog.downloadAllPages} (${total})` },
-                  { value: 'current', label: t.dialog.downloadCurrentPage },
-                  { value: 'range', label: t.dialog.downloadRange },
-                ]}
-              />
-              {scope === 'range' ? (
-                <>
-                  <input className={styles.input} value={range} placeholder={t.dialog.downloadRangeHint} aria-label={t.dialog.downloadRange} aria-invalid={rangeInvalid} onChange={(e) => setRange(e.target.value)} />
-                  {rangeInvalid && range ? (
-                    <small className={styles.error} role="alert">
-                      {t.dialog.downloadRangeInvalid}
-                    </small>
-                  ) : null}
-                </>
-              ) : null}
-              {zipped ? <small className={styles.muted}>{t.dialog.downloadZip}</small> : null}
-            </div>
-
-            <div className={styles.field}>
-              <span>{t.dialog.downloadNames}</span>
-              <Segmented
-                label={t.dialog.downloadNames}
-                value={nameStyle}
-                onChange={setNameStyle}
-                options={[
-                  { value: 'simple', label: t.dialog.downloadNamesSimple },
-                  { value: 'structured', label: t.dialog.downloadNamesStructured },
-                ]}
-              />
-              {nameStyle === 'structured' ? <Switch label={t.dialog.downloadNamesTimestamp} checked={stamp === 'on'} onChange={(v) => setStamp(v ? 'on' : 'off')} /> : null}
-              <small className={styles.muted} data-testid="download-filename">
-                {t.dialog.downloadNamesExample(exampleName())}
-              </small>
-            </div>
-
-            {format?.controls.transparent ? <Switch label={t.dialog.downloadTransparent} hint={t.dialog.downloadTransparentHint} checked={options.transparent} onChange={(v) => patch({ transparent: v })} /> : null}
-            {raster && serverConverts(editor.adapter, raster) ? <Switch label={t.dialog.downloadMetadata} hint={t.dialog.downloadMetadataHint} checked={options.stripMetadata !== false} onChange={(v) => patch({ stripMetadata: v })} /> : null}
-            {raster === 'jpg' && serverConverts(editor.adapter, 'jpg') ? <Switch label={t.dialog.downloadProgressive} hint={t.dialog.downloadProgressiveHint} checked={options.progressive === true} onChange={(v) => patch({ progressive: v })} /> : null}
+            {fileSettings}
           </MoreSettings>
         </div>
 
@@ -612,19 +878,7 @@ export function DownloadDialog({ props }: { props?: Record<string, unknown> } = 
           />
         ) : null}
 
-        {busy ? (
-          <div className={styles.field}>
-            <div role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round((progress ?? 0) * 100)} aria-label={t.dialog.downloadWorking} className={styles.progress}>
-              <div style={{ width: `${Math.max(4, (progress ?? 0) * 100)}%` }} />
-            </div>
-            {stage ? (
-              <p className={printStyles.stage} role="status" data-testid="export-stage">
-                {t.print.stage[stage]}
-              </p>
-            ) : null}
-          </div>
-        ) : null}
-        {failure ? <ExportProblem key={failure.id} failure={failure.value} onRetry={() => void download()} /> : null}
+        {outcome}
       </div>
     </Dialog>
   )
