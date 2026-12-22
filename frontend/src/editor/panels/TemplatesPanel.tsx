@@ -1,4 +1,5 @@
-import { FilePlus2, Files, Maximize2, Replace } from 'lucide-react'
+import { FilePlus2, Files, FileUp, Maximize2, Replace } from 'lucide-react'
+import { msg } from '@/i18n/catalog'
 import { useLocale } from '@/i18n/useLocale'
 import { useMemo, useRef, useState } from 'react'
 import type { TemplateSummary } from '@/types/api'
@@ -6,6 +7,7 @@ import type { DoryDocument } from '@/types/document'
 import { useMyTemplates } from '@/features/templates/useMyTemplates'
 import { currentMyTemplatesOwner, type MyTemplate } from '@/lib/myTemplates'
 import { useEditor, useEditorState } from '../context'
+import { preloadDialog } from '../dialogs/registry'
 import { migrateDocument } from '../engine/migrations'
 import { formatSize, getPageSize, sameSize } from '../engine/pageSizes'
 import { useAsyncList } from '../hooks/useAsyncList'
@@ -225,6 +227,10 @@ export function TemplatesPanel({ close }: { close: () => void }) {
     <>
       <LibrarySearch value={query} onChange={setQuery} placeholder={t.templates.search} clearLabel={t.templates.clearSearch} testId="template-search" />
       <CategoryMenu name={t.templates.category} label={label} entries={menu.entries} activeId={filterKey(filter)} onSelect={(id) => setFilter(menu.byId.get(id) ?? { type: 'all' })} testId="template-category" />
+      <button type="button" className={`${ed.btn} ${styles.import}`} onPointerEnter={() => preloadDialog('figma-import')} onClick={() => editor.openDialog('figma-import')}>
+        <FileUp size={16} aria-hidden="true" />
+        {msg('Import from Figma')}
+      </button>
 
       {hasMine ? (
         <section className={styles.mine} aria-label={t.templates.mine} data-testid="my-template-grid">

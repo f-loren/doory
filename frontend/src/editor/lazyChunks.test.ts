@@ -75,6 +75,7 @@ const LAZY: Record<string, string> = {
   '/src/editor/dialogs/ResizeDialog.tsx': 'resize dialog',
   '/src/editor/dialogs/ShortcutsDialog.tsx': 'shortcuts dialog',
   '/src/editor/dialogs/BackgroundRemovalDialog.tsx': 'background removal dialog',
+  '/src/features/figmaImport/FigmaImportDialog.tsx': 'import from Figma',
   '/src/editor/dialogs/Presenter.tsx': 'presenter',
   '/src/editor/collab/session.ts': 'live editing (Yjs, binding)',
   '/src/editor/collab/room.ts': 'live editing room (Yjs)',

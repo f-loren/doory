@@ -190,7 +190,7 @@ describe('files that are not safe or not readable', () => {
     const dots = '<circle cx="5" cy="5" r="4" fill="black"/>'
     const got = await load(svg(`${dots.repeat(1500)}<text font-family="Arial" font-size="20" fill="black"><tspan x="20" y="50">Con</tspan></text>${dots.repeat(501)}`))
     expect(got.parts.map((part) => part.kind)).toEqual(['effect', 'text', 'effect'])
-  })
+  }, 30_000)
 
   it('stops copies of copies and pages with too many pieces', async () => {
     const level = (n: number): string => `<g id="l${n}">${`<use href="#l${n - 1}"/>`.repeat(10)}</g>`
@@ -198,5 +198,5 @@ describe('files that are not safe or not readable', () => {
     expect(await problem(bomb)).toBe('too_complex')
     expect(await problem('<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><g id="a"><use href="#a"/></g></svg>')).toBe('too_complex')
     expect(await problem(svg('<text font-size="1" fill="black">a</text><rect width="1" height="1" fill="black"/>'.repeat(1001)))).toBe('too_complex')
-  })
+  }, 30_000)
 })

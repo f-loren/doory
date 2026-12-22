@@ -1,13 +1,15 @@
 import { msg } from '@/i18n/catalog'
 import { useQuery } from '@tanstack/react-query'
-import { ExternalLink } from 'lucide-react'
-import { useState } from 'react'
+import { ExternalLink, FileUp } from 'lucide-react'
+import { lazy, Suspense, useState } from 'react'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { inspoApi } from '@/lib/api'
 import { usePageTitle } from '@/lib/usePageTitle'
-import { Skeleton } from '@/ui'
+import { Button, Skeleton } from '@/ui'
 import pageStyles from './pageStyles.module.css'
 import styles from './InspoPage.module.css'
+
+const NewDesignFromFigma = lazy(() => import('@/features/figmaImport/NewDesignFromFigma').then((m) => ({ default: m.NewDesignFromFigma })))
 
 /** The ids are the server's (`apps/assets/inspo.py`). */
 const SITES = [
@@ -58,6 +60,7 @@ export default function InspoPage() {
   usePageTitle(msg('Inspo'))
   const { config } = useAuth()
   const pictures = config.features.inspo_images === true
+  const [importing, setImporting] = useState(false)
 
   return (
     <div className={pageStyles.page}>
@@ -80,8 +83,16 @@ export default function InspoPage() {
               <ExternalLink size={16} aria-hidden="true" />
             </span>
           </a>
+          <Button variant="secondary" fullWidth leftIcon={<FileUp size={18} />} onClick={() => setImporting(true)}>
+            {msg('Import from Figma')}
+          </Button>
         </li>
       </ul>
+      {importing ? (
+        <Suspense fallback={null}>
+          <NewDesignFromFigma onClose={() => setImporting(false)} />
+        </Suspense>
+      ) : null}
     </div>
   )
 }

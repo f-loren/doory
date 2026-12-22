@@ -15,6 +15,8 @@ export interface DialogProps {
   description?: ReactNode
   children?: ReactNode
   footer?: ReactNode
+  /** A column beside the title and body (a preview); the footer runs under both. On narrow screens it goes on top. */
+  aside?: ReactNode
   size?: 'sm' | 'md' | 'lg' | 'xl'
   role?: 'dialog' | 'alertdialog'
   /** When false, ESC and overlay clicks do nothing and the close button is hidden. */
@@ -24,7 +26,7 @@ export interface DialogProps {
   className?: string
 }
 
-export function Dialog({ open, onClose, title, description, children, footer, size = 'md', role = 'dialog', dismissible = true, hideTitle, initialFocusRef, className }: DialogProps) {
+export function Dialog({ open, onClose, title, description, children, footer, aside, size = 'md', role = 'dialog', dismissible = true, hideTitle, initialFocusRef, className }: DialogProps) {
   if (!open) return null
   return (
     <Portal>
@@ -33,6 +35,7 @@ export function Dialog({ open, onClose, title, description, children, footer, si
         title={title}
         description={description}
         footer={footer}
+        aside={aside}
         size={size}
         role={role}
         dismissible={dismissible}
@@ -48,7 +51,7 @@ export function Dialog({ open, onClose, title, description, children, footer, si
 
 type ContentProps = Omit<DialogProps, 'open'>
 
-function DialogContent({ onClose, title, description, children, footer, size = 'md', role = 'dialog', dismissible = true, hideTitle, initialFocusRef, className }: ContentProps) {
+function DialogContent({ onClose, title, description, children, footer, aside, size = 'md', role = 'dialog', dismissible = true, hideTitle, initialFocusRef, className }: ContentProps) {
   const overlayRef = useRef<HTMLDivElement>(null)
   const panelRef = useRef<HTMLDivElement>(null)
   const titleId = useId()
@@ -118,9 +121,10 @@ function DialogContent({ onClose, title, description, children, footer, size = '
         aria-labelledby={titleId}
         aria-describedby={description ? descId : undefined}
         tabIndex={-1}
-        className={cx(styles.panel, className)}
+        className={cx(styles.panel, aside ? styles.split : undefined, className)}
         data-size={size}
       >
+        {aside ? <div className={styles.aside}>{aside}</div> : null}
         <header className={cx(styles.header, hideTitle && styles.headerHidden)}>
           <div className={styles.headings}>
             <h2 id={titleId} className={cx(styles.title, hideTitle && styles.srOnly)}>

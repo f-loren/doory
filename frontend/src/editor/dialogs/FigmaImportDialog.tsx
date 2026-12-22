@@ -1,0 +1,33 @@
+import { errorMessage } from '@/features/dashboard/errorMessage'
+import { FigmaImportDialog as ImportWindow } from '@/features/figmaImport/FigmaImportDialog'
+import { msg } from '@/i18n/catalog'
+import { type DoryDocument, MAX_PAGES } from '@/types/document'
+import { useEditor } from '../context'
+import { applyTemplate } from '../panels/templateOps'
+import { t } from '../strings'
+
+/** The import window in the editor: the files become new pages after the active one. */
+export function FigmaImportDialog() {
+  const editor = useEditor()
+
+  const add = async (document: DoryDocument, title: string): Promise<string | null> => {
+    try {
+      const noRoom = () => editor.getDocument().pages.length + document.pages.length > MAX_PAGES
+      if (noRoom()) return t.templates.noRoom
+      const stored = await editor.assets.persistInline(document)
+      // Read again: with live editing the design may have changed during the uploads.
+      const applied = noRoom() ? null : applyTemplate(editor.getDocument(), editor.state.activePageId, stored, 'add-all')
+      if (!applied) return t.templates.noRoom
+      editor.applyDocument(applied.doc, { label: t.history.applyTemplate, activePageId: applied.activePageId })
+      editor.closeDialog()
+      editor.view.scrollToPage(applied.activePageId)
+      editor.announce(t.templates.applied(title))
+      editor.toast(t.templates.applied(title), 'success', { label: t.templates.undo, run: () => void editor.undo() })
+      return null
+    } catch (error) {
+      return errorMessage(error)
+    }
+  }
+
+  return <ImportWindow fonts={editor.fonts} userFonts={editor.userFonts} action={msg('Add as new pages')} onClose={() => editor.closeDialog()} onImport={add} />
+}
