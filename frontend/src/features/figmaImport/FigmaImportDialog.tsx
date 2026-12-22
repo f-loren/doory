@@ -1,5 +1,6 @@
 import { FileUp, Image, Shapes, Sparkle, TriangleAlert, Type, type LucideIcon } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { safeLinkUrl } from '@/editor/engine/api/style'
 import { readableOn, rgbaToHex } from '@/editor/engine/colors'
 import { fontsInObjects } from '@/editor/engine/docOps'
@@ -53,9 +54,6 @@ const KINDS: readonly { kind: PartKind; icon: LucideIcon; name: string; about: s
   { kind: 'shape', icon: Shapes, name: 'Shapes', about: 'Colour and size can change' },
   { kind: 'effect', icon: Sparkle, name: 'Effects', about: 'Grain and the like come in as pictures: they move, but their colours can’t change' },
 ]
-
-/** Turning the switch on adds the field below the end of what is in sight. */
-const reveal = (field: HTMLInputElement | null): void => field?.scrollIntoView?.({ block: 'center' })
 
 /** The average colour of the strip at the bottom left of the page, where the credit is written. */
 function creditColorOn(canvas: HTMLCanvasElement): string {
@@ -112,6 +110,7 @@ export function FigmaImportDialog({ onClose, fonts, userFonts, action, club, onI
   const [asTemplate, setAsTemplate] = useState(false)
   /** Of the template; null until it is typed, and then the first file's stands in. */
   const [name, setName] = useState<string | null>(null)
+  const nameField = useRef<HTMLInputElement>(null)
   const [uploading, setUploading] = useState(false)
   const input = useRef<HTMLInputElement>(null)
   /** Reading that is no longer wanted (the window closed, other files chosen) must not come back. */
@@ -389,8 +388,18 @@ export function FigmaImportDialog({ onClose, fonts, userFonts, action, club, onI
           )}
           {club && !asksForText ? (
             <div className={styles.section}>
-              <Switch className={styles.switch} label={msg('Save among the club’s templates too')} description={msg('Everyone finds it on the Templates page and starts from a copy.')} checked={asTemplate} onChange={(e) => setAsTemplate(e.target.checked)} />
-              {asTemplate ? <Input ref={reveal} wrapperClassName={styles.field} label={msg('Name')} value={name ?? pages[0].name} maxLength={MAX_TITLE} onChange={(e) => setName(e.target.value)} /> : null}
+              <Switch
+                className={styles.switch}
+                label={msg('Save among the club’s templates too')}
+                description={msg('Everyone finds it on the Templates page and starts from a copy.')}
+                checked={asTemplate}
+                onChange={(e) => {
+                  flushSync(() => setAsTemplate(e.target.checked))
+                  // The field appears below the end of what is in sight.
+                  nameField.current?.scrollIntoView?.({ block: 'center' })
+                }}
+              />
+              {asTemplate ? <Input ref={nameField} wrapperClassName={styles.field} label={msg('Name')} value={name ?? pages[0].name} maxLength={MAX_TITLE} onChange={(e) => setName(e.target.value)} /> : null}
             </div>
           ) : null}
         </div>

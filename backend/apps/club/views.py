@@ -103,8 +103,10 @@ class ClubTemplateThumbnailView(ClubView):
         responses=ClubTemplateSerializer,
         tags=TAGS,
     )
+    @transaction.atomic
     def put(self, request, pk: UUID):
-        template = get_object_or_404(ClubTemplate.visible_to(request.user), pk=pk)
+        visible = ClubTemplate.visible_to(request.user).select_for_update(of=("self",))
+        template = get_object_or_404(visible, pk=pk)
         reject_oversize_request(request, THUMBNAIL_MAX_BYTES)
         image = request.data.get("image")
         if image is None or not hasattr(image, "read"):

@@ -22,6 +22,8 @@ export function FigmaImportDialog() {
       if (noRoom()) return t.templates.noRoom
       const stored = await storePictures(editor.assets, document)
       if (asTemplate) {
+        // The design may have filled up during the uploads: it must not leave a template behind at every try.
+        if (noRoom()) return t.templates.noRoom
         // Before the pages: if it fails, trying again must not add them twice.
         await saveForClub(title, document, { document: stored }, editor.fonts)
         void queries?.invalidateQueries({ queryKey: qk.clubTemplates.all })

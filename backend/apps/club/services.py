@@ -133,7 +133,6 @@ def update_template(template: ClubTemplate, design: Design, document: dict | Non
     return template
 
 
-@transaction.atomic
 def set_thumbnail(template: ClubTemplate, uploaded) -> ClubTemplate:
     """A picture for a template made from a document alone; `updated_at` stays, the content is the same."""
     previous = template.thumbnail.name

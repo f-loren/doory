@@ -138,6 +138,38 @@ describe('Import from Figma', () => {
     vi.restoreAllMocks()
   })
 
+  it('saves no template when the design fills up during the uploads', async () => {
+    const templates = vi.fn()
+    server.use(http.post('*/api/v1/club-templates/', () => (templates(), HttpResponse.json({ id: 't1' }, { status: 201 }))))
+    setup(99, true)
+    vi.spyOn(engine.assets, 'persistInline').mockImplementation(async (document) => {
+      const now = engine.getDocument()
+      engine.applyDocument({ ...now, pages: [...now.pages, { ...now.pages[0], id: 'colleague' }] }, { label: 'x', activePageId: 'p0' })
+      return document
+    })
+    await choose(file('a.svg', TITLE))
+    await userEvent.click(await screen.findByRole('switch', { name: 'Save among the club’s templates too' }))
+    await add()
+    expect(await screen.findByRole('alert')).toHaveTextContent(t.templates.noRoom)
+    expect(templates).not.toHaveBeenCalled()
+  })
+
+  it('scrolls to the template’s name only when the switch is turned on', async () => {
+    const scroll = vi.fn()
+    Element.prototype.scrollIntoView = scroll
+    setup(1, true)
+    await choose(file('a.svg', TITLE))
+    await userEvent.click(await screen.findByRole('switch', { name: 'Save among the club’s templates too' }))
+    expect(scroll).toHaveBeenCalledOnce()
+    expect(scroll.mock.contexts[0]).toBe(screen.getByLabelText('Name'))
+    await userEvent.click(screen.getByRole('button', { name: 'Go back' }))
+    await choose(file('b.svg', TITLE))
+    // The choice stays, the name is the new file's, and the window opens from the top.
+    expect(await screen.findByLabelText('Name')).toHaveValue('b')
+    expect(scroll).toHaveBeenCalledOnce()
+    Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
+  })
+
   it('leaves the design alone when there is no room for every page', async () => {
     setup(99)
     await choose(file('a.svg', TITLE), file('b.svg', SHAPE))
