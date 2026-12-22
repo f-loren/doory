@@ -115,6 +115,16 @@ def test_a_failing_site_shows_a_picture_seen_today(api, net):
     assert get(api).json() == first
 
 
+@pytest.mark.parametrize("gone", [FakeResponse(status=404), requests.ReadTimeout()])
+def test_a_page_that_is_gone_leaves_room_for_another(api, net, monkeypatch, gone):
+    monkeypatch.setattr(inspo.random, "sample", lambda pages, count: sorted(pages)[:count])
+    dead = "https://www.typographicposters.com/a/" + "0" * 24
+    net.add(SITEMAP, listing(dead, POSTER))
+    net.add(dead, gone)
+    net.add(POSTER, page("Poster", POSTER_IMAGE))
+    assert get(api).json()["page_url"] == POSTER
+
+
 @pytest.mark.parametrize(
     "answer",
     [
@@ -122,6 +132,7 @@ def test_a_failing_site_shows_a_picture_seen_today(api, net):
         FakeResponse(body=b"nothing here"),
         FakeResponse(status=302, headers={"Location": "https://169.254.169.254/latest/"}),
         FakeResponse(status=302, headers={"Location": "http://www.typographicposters.com/a"}),
+        FakeResponse(status=302, headers={"Location": "https://[x/a"}),
         FakeResponse(chunk_error=requests.ConnectionError()),
         requests.ConnectTimeout(),
     ],
@@ -135,7 +146,8 @@ def test_a_site_that_gives_nothing_is_a_502(api, net, answer):
 
 
 @pytest.mark.parametrize(
-    "image", ["", "http://images.example.com/a.jpg", "javascript:alert(1)", "data:image/png,x"]
+    "image",
+    ["", "https://[x/a.jpg", "http://images.example.com/a.jpg", "javascript:alert(1)", "data:image/png,x"],
 )
 def test_only_https_pictures(api, net, image):
     net.add(SITEMAP, listing(POSTER))

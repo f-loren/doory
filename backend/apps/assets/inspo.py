@@ -11,6 +11,7 @@ import random
 import re
 import time
 from dataclasses import dataclass
+from datetime import date
 from html.parser import HTMLParser
 from urllib.parse import urljoin, urlsplit
 
@@ -29,12 +30,14 @@ from .providers import ProviderError
 
 USER_AGENT = "Doory-Inspo/1.0"
 CACHE_SECONDS = 24 * 60 * 60
-PAUSE_SECONDS = 20  # TYPE01's robots.txt asks for this much between visits; every site gets the same courtesy
+PAUSE_SECONDS = (
+    20  # between two rounds of reading (TYPE01's robots.txt asks for it); every site gets the same
+)
 DEADLINE_SECONDS = 10.0
 MAX_BYTES = 1_000_000  # of a list or a page; the rest is left unread
 MAX_PAGES = 500  # of a site's list, picked at random once a day
 MAX_SEEN = 50  # pictures kept to choose from during a pause
-TRIES = 2  # a list may name a page without a picture ("About")
+TRIES = 2  # a page may be gone or have no picture
 
 
 @dataclass(frozen=True)
@@ -84,6 +87,14 @@ class _OpenGraph(HTMLParser):
                 self.found.setdefault(name, values["content"] or "")
 
 
+def _join(base: str, link: str) -> str:
+    """`link` as a full address; "" when the site wrote a malformed one."""
+    try:
+        return urljoin(base, link)
+    except ValueError:
+        return ""
+
+
 def _read(url: str) -> str:
     """The first MAX_BYTES of a page as text; ProviderError when the site can't or shouldn't be read."""
     host = (urlsplit(url).hostname or "").removeprefix("www.")
@@ -91,6 +102,8 @@ def _read(url: str) -> str:
     deadline = time.monotonic() + DEADLINE_SECONDS
     for _hop in range(providers.MAX_REDIRECTS + 1):
         providers.check_https_host(url, hosts)
+        if time.monotonic() > deadline:
+            raise ProviderError("The site is too slow.")
         try:
             response = providers.http_get(
                 url,
@@ -103,12 +116,14 @@ def _read(url: str) -> str:
             raise ProviderError("The site could not be reached.") from exc
         try:
             if response.status_code in providers._REDIRECT_CODES:
-                url = urljoin(url, response.headers.get("Location") or "")
+                url = _join(url, response.headers.get("Location") or "")
                 continue
             if response.status_code != 200:
                 raise ProviderError(f"The site answered {response.status_code}.")
             body = b""
-            for chunk in response.iter_content(64 * 1024):
+            for chunk in response.iter_content(
+                4 * 1024
+            ):  # small, so that a trickling site meets the deadline
                 body += chunk
                 if len(body) >= MAX_BYTES:
                     break
@@ -139,7 +154,7 @@ def _pages(name: str) -> list[str]:
 def _picture(page: str) -> dict[str, str] | None:
     parser = _OpenGraph()
     parser.feed(_read(page))
-    image = providers._https_link(urljoin(page, parser.found.get("og:image", "")))
+    image = providers._https_link(_join(page, parser.found.get("og:image", "")))
     if not image or image == page:
         return None
     if urlsplit(image).hostname == "jetpack.com":  # a share card: the title in large type over the picture
@@ -150,19 +165,21 @@ def _picture(page: str) -> dict[str, str] | None:
 
 def random_picture(name: str) -> dict[str, str]:
     """A picture nobody asked for yet or, while the site is left in peace, one of those seen today."""
-    key = f"inspo:{name}:seen"
+    key = f"inspo:{name}:seen:{date.today()}"
     seen: dict[str, dict[str, str]] = cache.get(key) or {}
     if cache.add(f"inspo:{name}:pause", 1, PAUSE_SECONDS):
         try:
             pages = _pages(name)
-            for page in random.sample(pages, min(len(pages), TRIES)):
-                picture = seen.get(page) or _picture(page)
-                if picture:
-                    cache.set(key, dict([*seen.items(), (page, picture)][-MAX_SEEN:]), CACHE_SECONDS)
-                    return picture
         except ProviderError:
-            if not seen:
-                raise
+            pages = []
+        for page in random.sample(pages, min(len(pages), TRIES)):
+            try:
+                picture = seen.get(page) or _picture(page)
+            except ProviderError:
+                continue
+            if picture:
+                cache.set(key, dict([*seen.items(), (page, picture)][-MAX_SEEN:]), CACHE_SECONDS)
+                return picture
     if not seen:
         raise ProviderError("No picture yet.")
     return random.choice(list(seen.values()))  # noqa: S311 (not a secret)

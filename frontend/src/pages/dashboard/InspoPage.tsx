@@ -30,15 +30,15 @@ function SiteTile({ site, pictures }: { site: (typeof SITES)[number]; pictures: 
 
   return (
     <li className={styles.tile} data-site={site.id}>
-      {picture ? (
-        <a href={picture.page_url} {...NEW_TAB} className={styles.picture} tabIndex={-1} aria-hidden="true">
+      <a href={picture?.page_url ?? site.url} {...NEW_TAB} className={styles.picture} tabIndex={-1} aria-hidden="true">
+        {picture ? (
           <img src={picture.image_url} alt="" onError={() => setBroken(true)} />
-        </a>
-      ) : (
-        <div className={styles.picture} aria-hidden="true">
-          {isLoading ? <Skeleton height="100%" radius="0" /> : <span className={styles.big}>{site.name}</span>}
-        </div>
-      )}
+        ) : isLoading ? (
+          <Skeleton height="100%" radius="0" />
+        ) : (
+          <span className={styles.big}>{site.name}</span>
+        )}
+      </a>
       <div className={styles.text}>
         <a href={site.url} {...NEW_TAB} className={styles.name}>
           {site.name}

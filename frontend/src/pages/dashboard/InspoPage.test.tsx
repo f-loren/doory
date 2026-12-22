@@ -28,6 +28,8 @@ describe('Inspo page', () => {
     // After the second try.
     await waitFor(() => expect(within(tile('TYPE01')).getAllByText('TYPE01')).toHaveLength(2), { timeout: 4500 })
 
+    expect(tile('TYPE01').querySelector('a')).toHaveAttribute('href', 'https://type-01.com/')
+
     fireEvent.error(image)
     expect(within(tile('Visuelle')).getAllByText('Visuelle')).toHaveLength(2)
     expect(screen.queryByRole('link', { name: 'Nubank' })).not.toBeInTheDocument()

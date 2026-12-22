@@ -33,6 +33,10 @@
   background: var(--color-bg-muted);
 }
 
+.picture:hover {
+  text-decoration: none;
+}
+
 .picture > * {
   position: absolute;
   inset: 0;
@@ -159,6 +163,10 @@
 
   [data-site='typographicposters'] .picture {
     height: 26rem;
+  }
+
+  .name {
+    min-height: 44px;
   }
 
   .credit {
