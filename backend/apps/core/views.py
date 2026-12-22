@@ -65,6 +65,9 @@ _CONFIG_SCHEMA = inline_serializer(
                 "club_export": serializers.BooleanField(
                     help_text="Exports can be saved directly to the connected club archive."
                 ),
+                "inspo_images": serializers.BooleanField(
+                    help_text="The Inspo page shows a picture from each site (INSPO_IMAGES_ENABLED)."
+                ),
                 "image_optimize": inline_serializer(
                     "AppConfigImageOptimize",
                     {
@@ -210,6 +213,7 @@ def config(request):
                 "signup": settings.SIGNUP_ENABLED,
                 "password_login": settings.PASSWORD_LOGIN_ENABLED,
                 "guest_access": settings.GUEST_ACCESS_ENABLED,
+                "inspo_images": settings.INSPO_IMAGES_ENABLED,
                 "club_export": bool(settings.CLUB_EXPORT_ENABLED and settings.LIBRARY_URL and settings.LIBRARY_KEY),
             },
             "exports": {

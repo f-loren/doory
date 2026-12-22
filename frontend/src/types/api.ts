@@ -63,6 +63,8 @@ export interface AppConfig {
     guest_access?: boolean
     /** Direct export save back into FrameClub Archivio › Documenti. */
     club_export?: boolean
+    /** The Inspo page shows a picture from each site (INSPO_IMAGES_ENABLED); absent on servers that predate it. */
+    inspo_images?: boolean
   }
   limits: { max_upload_bytes: number; max_pages: number; max_document_bytes: number; realtime_max_participants?: number; bulk_fill_max_rows?: number }
   /** Files the browser downloads at run time; absent on servers that predate it. */
@@ -71,6 +73,13 @@ export interface AppConfig {
   exports?: { filename_style: 'simple' | 'structured'; filename_timestamp: boolean }
   /** Remote AI image providers; absent on servers that predate them. */
   ai?: AiConfig
+}
+
+/** `GET /inspo/<site>/`: the picture stays on the site's own server. */
+export interface InspoPicture {
+  title: string
+  page_url: string
+  image_url: string
 }
 
 /** `features.image_optimize` as `/config/` writes it. */

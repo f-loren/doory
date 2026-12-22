@@ -54,6 +54,7 @@ def test_config_is_public_and_has_the_documented_shape(api):
         "password_login",
         "guest_access",
         "club_export",
+        "inspo_images",
     }
     assert set(body["ai"]) == {"user_providers", "offsite_notice", "background_removal"}
     assert body["exports"] == {"filename_style": "simple", "filename_timestamp": False}

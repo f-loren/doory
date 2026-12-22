@@ -252,6 +252,7 @@ See [stock-media.md](../integrations/stock-media.md).
 | `STOCK_<PROVIDER>_SAFESEARCH` | off for unsplash, on for the others | Ask the provider to filter out unsafe results |
 | `FREESOUND_API_KEY` | | API key for the Freesound tab in the Audio tool |
 | `FREESOUND_LICENSES` | `cc0` | Licences to offer: `cc0`, or `cc0,by` to also allow CC BY (the editor then lists the credits to publish). Freesound's API terms cover non-commercial use; a commercial service needs an agreement with Freesound first |
+| `INSPO_IMAGES_ENABLED` | `false` | `true`: the dashboard's Inspo page shows a random picture from each site it links to. See [Inspo page](../integrations/stock-media.md#inspo-page) |
 
 `<PROVIDER>` is the provider's name in capitals, e.g. `STOCK_PEXELS_RATE`, `STOCK_PEXELS_VIDEO_RATE` or `STOCK_FREESOUND_RATE`. Limits and caching only work across
 workers when they share a cache (`CACHE_URL`).

@@ -2759,5 +2759,15 @@
   "dialog.downloadFormatNotes.jpg": "照片",
   "dialog.downloadFormatNotes.webp": "网页",
   "dialog.downloadFormatNotes.avif": "最小",
-  "imageDrawer.searchLibrary": "搜索照片"
+  "imageDrawer.searchLibrary": "搜索照片",
+  "app.Inspo": "灵感",
+  "app.Archive of typographic posters": "字体海报档案",
+  "app.Visual identities and photography": "视觉识别与摄影",
+  "app.Lettering and typographic posters": "字体设计与字体海报",
+  "app.Posters, illustration and zines": "海报、插画与独立小志",
+  "app.Risograph printing": "孔版印刷",
+  "app.Page of the picture": "图片所在页面",
+  "app.A new picture every time you open this page.": "每次打开此页面都会显示新图片。",
+  "app.The sites open in another tab.": "网站会在其他标签页中打开。",
+  "app.Templates to edit: pick one, export it as SVG and open it in Doory": "可编辑的模板：选择一个，导出为 SVG，然后在 Doory 中打开"
 }

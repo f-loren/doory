@@ -2759,5 +2759,15 @@
   "dialog.downloadFormatNotes.jpg": "photos",
   "dialog.downloadFormatNotes.png": "lossless",
   "dialog.downloadFormatNotes.webp": "web",
-  "imageDrawer.searchLibrary": "Search photos"
+  "imageDrawer.searchLibrary": "Search photos",
+  "app.Inspo": "Inspo",
+  "app.Archive of typographic posters": "Archive of typographic posters",
+  "app.Visual identities and photography": "Visual identities and photography",
+  "app.Lettering and typographic posters": "Lettering and typographic posters",
+  "app.Posters, illustration and zines": "Posters, illustration and zines",
+  "app.Risograph printing": "Risograph printing",
+  "app.Page of the picture": "Page of the picture",
+  "app.A new picture every time you open this page.": "A new picture every time you open this page.",
+  "app.The sites open in another tab.": "The sites open in another tab.",
+  "app.Templates to edit: pick one, export it as SVG and open it in Doory": "Templates to edit: pick one, export it as SVG and open it in Doory"
 }

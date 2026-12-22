@@ -2759,5 +2759,15 @@
   "dialog.downloadFormatNotes.jpg": "foto",
   "dialog.downloadFormatNotes.webp": "web",
   "dialog.downloadFormatNotes.avif": "il più leggero",
-  "imageDrawer.searchLibrary": "Cerca fra le foto"
+  "imageDrawer.searchLibrary": "Cerca fra le foto",
+  "app.Inspo": "Inspo",
+  "app.Archive of typographic posters": "Archivio di poster tipografici",
+  "app.Visual identities and photography": "Identità visive e fotografia",
+  "app.Lettering and typographic posters": "Lettere e poster tipografici",
+  "app.Posters, illustration and zines": "Poster, illustrazione e zine",
+  "app.Risograph printing": "Stampa risograph",
+  "app.Page of the picture": "Pagina dell’immagine",
+  "app.A new picture every time you open this page.": "Un’immagine nuova ogni volta che apri la pagina.",
+  "app.The sites open in another tab.": "I siti si aprono in un’altra scheda.",
+  "app.Templates to edit: pick one, export it as SVG and open it in Doory": "Modelli da modificare: scegline uno, esportalo in SVG e aprilo in Doory"
 }
