@@ -87,6 +87,28 @@ describe('text', () => {
     const [scaled] = await objectsOf(text('<tspan x="0" y="20">FOTO</tspan>', 'transform="matrix(2 0 0 2 10 10)"'))
     expect(scaled).toMatchObject({ fontSize: 40, scaleX: 1, scaleY: 1 })
   })
+
+  it('keeps paragraphs apart: whole empty lines inside one box, any other space with a box each', async () => {
+    const spans = (...ys: number[]): string => ys.map((y, i) => `<tspan x="20" y="${y}">Riga ${i}&#10;</tspan>`).join('')
+    const text = (...ys: number[]): string => svg(`<text xml:space="preserve" font-family="Arial" font-size="20" fill="black">${spans(...ys)}</text>`)
+    expect((await objectsOf(text(40, 64, 112))).map((o) => o.text)).toEqual(['Riga 0\nRiga 1\n\nRiga 2'])
+    const apart = await objectsOf(text(40, 64, 100, 124))
+    expect(apart.map((o) => o.text)).toEqual(['Riga 0\nRiga 1', 'Riga 2\nRiga 3'])
+    expect((apart[1].top as number) - (apart[0].top as number)).toBeCloseTo(60, 1)
+    expect(apart[0].lineHeight).toBe(apart[1].lineHeight)
+  })
+
+  it('leaves the inside of outlined letters empty, and nothing of a hidden text', async () => {
+    const [o, ...rest] = await objectsOf(svg('<text font-size="40" stroke="#C2410C" stroke-width="2"><tspan x="20" y="60">NO</tspan></text><g visibility="hidden"><text font-size="40" fill="black">via</text></g>'))
+    expect(o).toMatchObject({ fill: 'transparent', effects: { outline: { color: '#c2410c', width: 2 } } })
+    expect(rest).toEqual([])
+  })
+
+  it('says when a frame cut a text, which comes in whole, but not when the text was inside it', async () => {
+    const inFrame = (size: number): string => svg(`<g clip-path="url(#frame)"><text font-family="Arial" font-size="${size}" fill="black"><tspan x="60" y="100">2026</tspan></text></g>`, '<clipPath id="frame"><rect x="40" y="40" width="100" height="100" rx="12" fill="white"/></clipPath>')
+    expect(await load(inFrame(20))).toMatchObject({ lostEffects: false, parts: [{ kind: 'text' }] })
+    expect(await load(inFrame(90))).toMatchObject({ lostEffects: true, parts: [{ kind: 'text' }] })
+  })
 })
 
 describe('photos', () => {
@@ -116,6 +138,27 @@ describe('photos', () => {
     expect([o.cropX, o.cropY, o.width, o.height].map((v) => Math.round(v as number))).toEqual([10, 5, 20, 20])
     expect(o).toMatchObject({ maskShape: 'rounded', maskRadius: 0.25 })
     expect(centre(o)).toEqual([140, 130])
+  })
+
+  it('looks past the frames that cut nothing to the one that does', async () => {
+    const frames = '<clipPath id="card"><rect x="120" y="110" width="40" height="40" rx="10" fill="white"/></clipPath><clipPath id="wide"><rect x="50" y="50" width="200" height="200" fill="white"/></clipPath>'
+    const inside = (body: string): string => svg(`<g clip-path="url(#card)"><g clip-path="url(#wide)">${body}</g></g>`, `${pattern('scale(0.025 0.0333333)')}${frames}`)
+    const [photo] = await objectsOf(inside('<rect x="100" y="100" width="80" height="60" fill="url(#pattern0)"/>'))
+    expect(photo).toMatchObject({ type: 'image', maskShape: 'rounded', maskRadius: 0.25 })
+    const [shape] = await objectsOf(inside('<rect x="100" y="100" width="80" height="60" fill="#2E6BFF"/>'))
+    expect(shape).toMatchObject({ type: 'rect', width: 80, clipPath: { width: 40, rx: 10 } })
+    const [name] = await objectsOf(svg(`<rect width="80" height="60" fill="url(#pattern0)"/>`, pattern('scale(0.025 0.0333333)')).replace('scala.png', `${'a'.repeat(79)}😀😀`))
+    expect(name.name).toBe(`${'a'.repeat(79)}😀`)
+  })
+
+  it('never fills the hole of a frame, and says when a photo was only linked', async () => {
+    const ring = '<path fill-rule="evenodd" clip-rule="evenodd" d="M20 20H120V120H20ZM50 50H90V90H50Z"/>'
+    const holed = await load(svg('<g clip-path="url(#ring)"><rect x="20" y="20" width="100" height="100" fill="#2E6BFF"/><rect x="20" y="20" width="100" height="100" fill="url(#pattern0)"/></g>', `${pattern('scale(0.025 0.0333333)')}<clipPath id="ring">${ring}</clipPath>`))
+    expect(holed.page.objects[0].clipPath).toMatchObject({ fillRule: 'evenodd' })
+    // The photo is drawn instead (the canvas of the tests can't draw a photo in a pattern: here nothing is left of it).
+    expect(holed.page.objects.filter((o) => o.maskShape)).toEqual([])
+    expect(holed.lostParts).toBe(false)
+    expect((await load(svg('<image width="80" height="60" href="foto.jpg"/>'))).lostParts).toBe(true)
   })
 })
 
@@ -157,6 +200,38 @@ describe('shapes and effects', () => {
     expect((o.clipPath as { type: string }).type.toLowerCase()).toBe('circle')
   })
 
+  it('leaves whole what the edge of the page cuts, and draws what two frames cut', async () => {
+    const [bleeding] = await objectsOf(svg('<circle cx="400" cy="250" r="50" fill="#2E6BFF"/>'))
+    expect(bleeding.type).toBe('circle')
+    expect(bleeding.clipPath).toBeUndefined()
+    const frames = '<clipPath id="a"><rect x="20" y="20" width="100" height="100" fill="white"/></clipPath><clipPath id="b"><rect x="60" y="60" width="100" height="100" fill="white"/></clipPath>'
+    const twice = await load(svg('<g clip-path="url(#a)"><g clip-path="url(#b)"><rect x="10" y="10" width="200" height="200" fill="#2E6BFF"/></g></g>', frames))
+    expect(twice.parts).toEqual([{ kind: 'effect', box: { left: 60, top: 60, width: 60, height: 60 } }])
+  })
+
+  it('draws the shadow of a see-through card, unless there is a text on it', async () => {
+    const glass = '<rect x="10" y="10" width="200" height="100" fill="white" fill-opacity="0.1"/><rect x="10" y="10" width="200" height="100" stroke="white"/>'
+    const card = await load(svg(`<g filter="url(#f0)">${glass}</g>`, shadowFilter()))
+    expect(card.parts.map((part) => part.kind)).toEqual(['effect'])
+    expect(card.page.objects[0].effects).toBeUndefined()
+    const text = '<text font-size="20" fill="black"><tspan x="20" y="50">Con</tspan></text>'
+    const written = await load(svg(`<g filter="url(#f0)">${glass}${text}</g>`, shadowFilter()))
+    expect(written.parts.map((part) => part.kind)).toEqual(['shape', 'shape', 'text'])
+    expect([written.lostEffects, written.page.objects[0].effects]).toEqual([true, undefined])
+  })
+
+  it('keeps a blend mode out of the run of shapes after it', async () => {
+    const many = '<path d="M10 50h8v8h-8z" fill="#111111"/>'.repeat(21)
+    const got = await objectsOf(svg(`<g style="mix-blend-mode:multiply"><rect x="60" y="60" width="200" height="100" fill="#FFD400"/></g>${many}`))
+    expect(got.map((o) => [o.type, o.globalCompositeOperation])).toEqual([['rect', 'multiply'], ['group', 'source-over']])
+  })
+
+  it('says when the parts of a see-through group show through each other', async () => {
+    const group = (x: number): string => svg(`<g opacity="0.5"><rect x="10" y="10" width="50" height="50" fill="red"/><rect x="${x}" y="10" width="50" height="50" fill="blue"/></g>`)
+    expect((await load(group(40))).lostEffects).toBe(true)
+    expect((await load(group(60))).lostEffects).toBe(false)
+  })
+
   it('makes one element of a drawing with many shapes', async () => {
     const many = Array.from({ length: 30 }, (_, i) => `<path d="M${i * 10} 50h8v8h-8z" fill="${i % 2 ? '#111111' : '#FF3D7F'}"/>`).join('')
     const got = await load(svg(many))
@@ -169,6 +244,18 @@ describe('shapes and effects', () => {
     expect(got[0].fill).toBe('#00ff00')
     expect(got[1].fill).toBe('#0000ff')
     expect(centre(got[1])).toEqual([30, 30])
+  })
+})
+
+describe('files of other programs', () => {
+  it('reads a clip made of a copy, and keeps the proportions of the drawing', async () => {
+    const got = await load('<svg xmlns="http://www.w3.org/2000/svg" width="200" viewBox="0 0 100 50"><defs><circle id="s" cx="20" cy="20" r="10"/></defs><clipPath id="c"><use href="#s" x="5"/></clipPath><g clip-path="url(#c)"><rect width="60" height="50" fill="#ff0000"/></g></svg>')
+    expect([got.width, got.height]).toEqual([200, 100])
+    expect(got.page.objects[0].clipPath).toMatchObject({ radius: 10 })
+    // As high as wide around a drawing twice as wide: it stays in the middle.
+    const [square] = await objectsOf('<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 100 50"><rect x="40" y="0" width="20" height="50" fill="#ff0000"/></svg>')
+    expect(centre(square)).toEqual([100, 100])
+    expect([square.scaleX, square.scaleY]).toEqual([2, 2])
   })
 })
 
@@ -192,11 +279,28 @@ describe('files that are not safe or not readable', () => {
     expect(got.parts.map((part) => part.kind)).toEqual(['effect', 'text', 'effect'])
   }, 30_000)
 
+  it('gives up on a style sheet, and ignores attributes, made to hang the browser', async () => {
+    const file = (style: string, body: string): string => `<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><style>${style}</style>${body}</svg>`
+    expect(await problem(file(`*{fill:${'b'.repeat(20_000)}}`, '<g/>'.repeat(1000)))).toBe('too_complex')
+    expect(await problem(file('g{fill:red}'.repeat(3000), '<g/>'.repeat(7000)))).toBe('too_complex')
+    expect(await problem(file('/*'.repeat(100_000), `<rect width="5" height="5" fill="red" transform="${'a'.repeat(200_000)}"/>`))).toBe('none')
+  }, 30_000)
+
+  it('counts the shapes of the page, not those of its clips and texts', async () => {
+    const clipped = Array.from({ length: 1001 }, (_, i) => `<clipPath id="c${i}"><rect width="${3 + i}" height="3"/></clipPath><rect width="5" height="5" fill="red" clip-path="url(#c${i})"/>`).join('')
+    const { svg: ready, pictures } = readSvg(svg(clipped))
+    expect(pictures.size).toBe(0)
+    expect(ready.match(/data-clip-shape/g)).toHaveLength(1002)
+  }, 30_000)
+
   it('stops copies of copies and pages with too many pieces', async () => {
     const level = (n: number): string => `<g id="l${n}">${`<use href="#l${n - 1}"/>`.repeat(10)}</g>`
     const bomb = `<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><defs><rect id="l0" width="1" height="1"/>${[1, 2, 3, 4, 5, 6, 7, 8].map(level).join('')}</defs><use href="#l8"/></svg>`
     expect(await problem(bomb)).toBe('too_complex')
     expect(await problem('<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><g id="a"><use href="#a"/></g></svg>')).toBe('too_complex')
     expect(await problem(svg('<text font-size="1" fill="black">a</text><rect width="1" height="1" fill="black"/>'.repeat(1001)))).toBe('too_complex')
+    // One clip of many shapes, used many times.
+    const clip = `<clipPath id="many">${'<rect width="1" height="1"/>'.repeat(100)}</clipPath>`
+    expect(await problem(svg('<rect width="5" height="5" clip-path="url(#many)" fill="black"/>'.repeat(41), clip))).toBe('too_complex')
   }, 30_000)
 })

@@ -39,6 +39,8 @@ describe('Import from Figma', () => {
     setup()
     await choose(file('pagina 10.svg', SHAPE), file('pagina 2.svg', TITLE))
     expect(await screen.findByRole('dialog', { name: 'What you can edit' })).toHaveAccessibleDescription('2 pages, 400 × 500 px')
+    // The button that was pressed is gone: the keyboard must stay in the window.
+    expect(screen.getByRole('dialog')).toHaveFocus()
     expect(screen.getByRole('button', { name: /^Text.*1$/ })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.queryByRole('button', { name: /^Photos/ })).not.toBeInTheDocument()
 

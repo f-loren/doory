@@ -9,6 +9,7 @@ import { msg } from '@/i18n/catalog'
 import { assetsApi, designsApi, fontsApi } from '@/lib/api'
 import type { DoryDocument } from '@/types/document'
 import { FigmaImportDialog } from './FigmaImportDialog'
+import { storePictures } from './storePictures'
 
 /** What the window needs outside the editor, where there is no editor to lend its fonts and uploads. */
 function createTools() {
@@ -29,7 +30,7 @@ export function NewDesignFromFigma({ onClose }: { onClose(): void }) {
   const create = async (document: DoryDocument, title: string): Promise<string | null> => {
     try {
       const { width, height } = document
-      const design = await designsApi.create({ title, width, height, document: await assets.persistInline(document) })
+      const design = await designsApi.create({ title, width, height, document: await storePictures(assets, document) })
       navigate(`/design/${design.id}`)
       return null
     } catch (error) {

@@ -16,7 +16,17 @@ export const IMPORT_LIMITS = {
   shapes: 2000,
   /** Over that number, stretches with more shapes than this, and no text or photo, come in as one picture. */
   bundle: 500,
+  /** Elements of any kind in one file. */
+  elements: 100_000,
 } as const
+
+/** A small file can ask for endless work (every rule of a style sheet on every element): this much is done at most. */
+const MAX_STYLE_CHECKS = 20_000_000
+const MAX_STYLE_CHARS = 10_000_000
+/** Honest attributes are shorter, but for these: a longer one is only there to slow down who reads it. */
+const LONG_ATTRIBUTES = /^(?:d|points|href|xlink:href)$/
+const MAX_ATTRIBUTE = 20_000
+const MAX_TRANSFORM = 1000
 
 export type FigmaImportProblem = 'not_svg' | 'too_large' | 'too_complex'
 
@@ -50,9 +60,12 @@ export interface SvgSource {
   pictures: Map<string, boolean>
   /** Shadows by the `data-shadow` number of the element that casts them. */
   shadows: Map<string, ShadowSpec>
-  blurs: Map<string, number>
-  /** Some effect has no equivalent and was left out (it was on a part with text). */
+  /** Blurs, with the `data-n` number of the element whose filter they are. */
+  blurs: Map<string, { size: number; from: string }>
+  /** Some effect has no equivalent and was left out or made simpler. */
   lostEffects: boolean
+  /** Pictures that are only linked, or text written as a web page, could not be brought in. */
+  lostParts: boolean
 }
 
 const SVG_NS = 'http://www.w3.org/2000/svg'
@@ -62,7 +75,7 @@ const DRAWN = `${SHAPES}, image, text`
 const DEFINITIONS = 'defs, clipPath, mask, symbol, marker, pattern, filter, linearGradient, radialGradient, title, desc, metadata'
 /** Pictures inside the file only: any other address would make the browser call an outside site. */
 const EMBEDDED_PICTURE = /^data:image\/(?:png|jpe?g|webp|gif);base64,/i
-const PRESENTATION = /^(?:(?:fill|stroke|font|clip|letter|text)(?:-[a-z]+)*|opacity|mask|mask-type|filter|display|visibility|mix-blend-mode|white-space)$/
+const PRESENTATION = /^(?:(?:fill|stroke|font|clip|letter|text|stop|flood|marker)(?:-[a-z]+)*|opacity|mask|mask-type|filter|display|visibility|paint-order|mix-blend-mode|white-space)$/
 
 export function hrefOf(el: Element): string {
   return (el.getAttribute('href') ?? el.getAttributeNS(XLINK_NS, 'href') ?? '').trim()
@@ -79,40 +92,69 @@ function used(el: Element, name: string): Element | null {
   return id ? el.ownerDocument.getElementById(id) : null
 }
 
+/** The rules of a style sheet as [selector, declarations]. */
+function readRules(css: string): [string, string][] {
+  const bare = css.split('/*').map((part, i) => (i === 0 ? part : part.includes('*/') ? part.slice(part.indexOf('*/') + 2) : '')).join('')
+  return bare.split('}').flatMap((rule): [string, string][] => {
+    const [body, selector] = rule.split('{').reverse()
+    return selector === undefined ? [] : [[selector.trim(), body]]
+  })
+}
+
+function readDeclarations(body: string): [string, string][] {
+  return body.split(';').flatMap((declaration): [string, string][] => {
+    const [name, ...value] = declaration.split(':')
+    const property = name.trim().toLowerCase()
+    return PRESENTATION.test(property) ? [[property, value.join(':').replace('!important', '').trim()]] : []
+  })
+}
+
 /** Moves the rules of `<style>` sheets, then inline styles, into attributes: from here on only attributes count. */
 function flattenStyles(root: Element): void {
-  const rules = [...root.querySelectorAll('style')].flatMap((sheet) => {
-    sheet.remove()
-    return [...(sheet.textContent ?? '').replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)]
-  })
-  for (const [, selector, body] of rules.reverse()) {
+  const sheets = [...root.querySelectorAll('style')]
+  sheets.forEach((sheet) => sheet.remove())
+  const rules = sheets.flatMap((sheet) => readRules(sheet.textContent ?? ''))
+  if (rules.length * root.querySelectorAll('*').length > MAX_STYLE_CHECKS) throw new FigmaImportError('too_complex')
+  let written = 0
+  for (const [selector, body] of rules) {
     let targets: Element[] = []
     try {
-      targets = [...root.querySelectorAll(selector.trim())]
+      targets = [...root.querySelectorAll(selector)]
     } catch {
       // `@font-face` and the like: not a selector.
     }
-    for (const el of targets) el.setAttribute('style', `${body};${el.getAttribute('style') ?? ''}`)
+    const declarations = readDeclarations(body)
+    written += targets.length * declarations.reduce((sum, [name, value]) => sum + name.length + value.length, 0)
+    if (written > MAX_STYLE_CHARS) throw new FigmaImportError('too_complex')
+    for (const el of targets) for (const [name, value] of declarations) el.setAttribute(name, value)
   }
-  for (const el of [root, ...root.querySelectorAll('[style]')]) {
-    for (const declaration of (el.getAttribute('style') ?? '').split(';')) {
-      const [name, ...value] = declaration.split(':')
-      const property = name.trim().toLowerCase()
-      if (PRESENTATION.test(property)) el.setAttribute(property, value.join(':').replace('!important', '').trim())
-    }
-  }
+  for (const el of [root, ...root.querySelectorAll('[style]')]) for (const [name, value] of readDeclarations(el.getAttribute('style') ?? '')) el.setAttribute(name, value)
+  // These two only count in a style.
+  for (const name of ['mix-blend-mode', 'font']) for (const el of root.querySelectorAll(`[${name}]`)) el.setAttribute('style', `${name}:${el.getAttribute(name)};${el.getAttribute('style') ?? ''}`)
 }
 
-/** Takes out what can run and every address outside the file. */
-function removeUnsafe(root: Element): void {
-  root.querySelectorAll('script, foreignObject').forEach((el) => el.remove())
-  for (const el of [...root.querySelectorAll('*')]) {
+/** Takes out what can run, every address outside the file and what is only there to be slow; true when a visible part was among it. */
+function removeUnsafe(root: Element): boolean {
+  let lost = false
+  for (const el of root.querySelectorAll('script, foreignObject')) {
+    // Figma writes gradients and glass as a web page too, without any text.
+    if (el.localName === 'foreignObject' && el.textContent?.trim()) lost = true
+    el.remove()
+  }
+  for (const el of [root, ...root.querySelectorAll('*')]) {
+    for (const { name, value } of [...el.attributes]) {
+      if (value.length > (/transform$/i.test(name) ? MAX_TRANSFORM : MAX_ATTRIBUTE) && !LONG_ATTRIBUTES.test(name)) el.removeAttribute(name)
+    }
     const href = hrefOf(el)
     if (!href || href.startsWith('#') || EMBEDDED_PICTURE.test(href)) continue
-    if (el.localName === 'image') el.remove()
+    if (el.localName === 'image') {
+      lost = true
+      el.remove()
+    }
     el.removeAttribute('href')
     el.removeAttributeNS(XLINK_NS, 'href')
   }
+  return lost
 }
 
 /** Puts a copy of the drawing in the place of every `<use>`; photo patterns keep theirs (see `patternPhoto`). */
@@ -125,9 +167,19 @@ function expandCopies(doc: Document): void {
     // Copies of copies multiply without end in a file made to hang the browser.
     copied += (target?.querySelectorAll('*').length ?? 0) + 1
     if (copied > IMPORT_LIMITS.shapes * 2) throw new FigmaImportError('too_complex')
+    const place = `${el.getAttribute('transform') ?? ''} translate(${number(el, 'x')} ${number(el, 'y')})`
+    if (el.parentElement?.localName === 'clipPath' && target?.matches(SHAPES)) {
+      // A clip only takes shapes, not groups of them.
+      const shape = target.cloneNode() as Element
+      shape.removeAttribute('id')
+      shape.setAttribute('transform', `${place} ${target.getAttribute('transform') ?? ''}`)
+      if (el.hasAttribute('clip-rule')) shape.setAttribute('clip-rule', el.getAttribute('clip-rule') ?? '')
+      el.replaceWith(shape)
+      continue
+    }
     const holder = doc.createElementNS(SVG_NS, 'g')
     for (const { name, value } of [...el.attributes]) if (!/:|^(?:x|y|width|height|href)$/.test(name)) holder.setAttribute(name, value)
-    holder.setAttribute('transform', `${el.getAttribute('transform') ?? ''} translate(${number(el, 'x')} ${number(el, 'y')})`)
+    holder.setAttribute('transform', place)
     if (target) {
       const isSymbol = target.localName === 'symbol'
       const copy = isSymbol ? doc.createElementNS(SVG_NS, 'svg') : target.cloneNode(true) as Element
@@ -142,6 +194,11 @@ function expandCopies(doc: Document): void {
     }
     el.replaceWith(holder)
   }
+}
+
+/** What shows on the page: not the shapes of clips, patterns and the like. */
+function drawn(root: Element): Element[] {
+  return [...root.querySelectorAll(DRAWN)].filter((el) => !el.closest(DEFINITIONS))
 }
 
 /** Puts every long stretch of shapes between texts and photos in a group of its own, marked to become a picture. */
@@ -171,22 +228,30 @@ function bundleShapes(parent: Element): void {
 
 /** Gives the root the page's size in whole px and a view box, whichever of the two the file has. */
 function sizeRoot(root: Element): { width: number; height: number; scale: number } {
-  const viewBox = (root.getAttribute('viewBox') ?? '').trim().split(/[\s,]+/).map(Number)
-  const side = (name: string, fallback: number): number => {
+  const given = (root.getAttribute('viewBox') ?? '').trim().split(/[\s,]+/).map(Number)
+  const viewBox = given.length === 4 && given.every(Number.isFinite) && given[2] > 0 && given[3] > 0 ? given : null
+  const side = (name: string): number => {
     const value = root.getAttribute(name)
-    return (value && !value.includes('%') && util.parseUnit(value)) || fallback
+    return value && !value.includes('%') ? util.parseUnit(value) : 0
   }
-  const w = side('width', viewBox[2])
-  const h = side('height', viewBox[3])
+  let [w, h] = [side('width'), side('height')]
+  if (viewBox) {
+    const ratio = viewBox[2] / viewBox[3]
+    if (w > 0) h ||= w / ratio
+    else if (h > 0) w = h * ratio
+    else [w, h] = [viewBox[2], viewBox[3]]
+  }
   if (!(w > 0 && h > 0)) throw new FigmaImportError('not_svg')
+  const [, , vw, vh] = viewBox ?? [0, 0, w, h]
   const fit = Math.min(1, MAX_DIMENSION_PX / Math.max(w, h))
   const width = clampDimension(w * fit)
   const height = clampDimension(h * fit)
-  if (viewBox.length !== 4 || !viewBox.every(Number.isFinite)) root.setAttribute('viewBox', `0 0 ${w} ${h}`)
+  root.setAttribute('viewBox', (viewBox ?? [0, 0, w, h]).join(' '))
   root.setAttribute('width', String(width))
   root.setAttribute('height', String(height))
-  root.setAttribute('preserveAspectRatio', 'none')
-  return { width, height, scale: width / (viewBox[2] || w) }
+  // Whole px change the proportions by a hair, which must not leave a margin; a page of other proportions has one.
+  if (Math.abs((w * vh) / (h * vw) - 1) < 0.01) root.setAttribute('preserveAspectRatio', 'none')
+  return { width, height, scale: Math.min(width / vw, height / vh) }
 }
 
 type Effect = { shadow: ShadowSpec } | { blur: number } | 'none' | 'other'
@@ -214,6 +279,12 @@ function readFilter(filter: Element, scale: number): Effect {
       offsetY: number(offsets[0], 'dy') * scale,
     },
   }
+}
+
+/** Whether a clip is made of shapes only, in the coordinates of what it cuts. */
+function isPlainClip(clip: Element): boolean {
+  const shapes = [...clip.children].filter((el) => !el.matches(DEFINITIONS))
+  return shapes.length > 0 && shapes.every((el) => el.matches(SHAPES) && !el.hasAttribute('clip-path')) && !clip.hasAttribute('clip-path') && clip.getAttribute('clipPathUnits') !== 'objectBoundingBox'
 }
 
 /** Whether a mask only cuts: plain, fully opaque shapes. Then it is the same as a clip. */
@@ -256,7 +327,7 @@ function patternPhoto(pattern: Element): PhotoSource | null {
 }
 
 function photoFile(image: Element): Pick<PhotoSource, 'src' | 'name'> {
-  return { src: hrefOf(image), name: (image.getAttribute('data-name') ?? '').slice(0, 80) }
+  return { src: hrefOf(image), name: image.getAttribute('data-name') ?? '' }
 }
 
 /** The first colour of a gradient Figma could only write as its own note (angular and diamond gradients). */
@@ -275,20 +346,25 @@ export function readSvg(text: string): SvgSource {
   const doc = new DOMParser().parseFromString(text, 'image/svg+xml')
   const root = doc.documentElement
   if (root.localName !== 'svg' || doc.querySelector('parsererror')) throw new FigmaImportError('not_svg')
-  removeUnsafe(root)
+  if (root.querySelectorAll('*').length > IMPORT_LIMITS.elements) throw new FigmaImportError('too_complex')
+  const lostParts = removeUnsafe(root)
   expandCopies(doc)
   flattenStyles(root)
   const { width, height, scale } = sizeRoot(root)
-  if (root.querySelectorAll(DRAWN).length > IMPORT_LIMITS.shapes) bundleShapes(root)
+  if (drawn(root).length > IMPORT_LIMITS.shapes) bundleShapes(root)
   let count = 0
   for (const el of [root, ...root.querySelectorAll('*')]) el.setAttribute('data-n', String(count++))
   const original = doc.cloneNode(true) as Document
+  // Fabric would put a style before the attributes that change below; of all it holds, only this one isn't among them.
+  for (const el of [root, ...root.querySelectorAll('[style]')]) el.setAttribute('style', el.hasAttribute('font') ? `font:${el.getAttribute('font')}` : '')
 
   const photos: SvgSource['photos'] = new Map()
   const pictures: SvgSource['pictures'] = new Map()
   const shadows: SvgSource['shadows'] = new Map()
   const blurs: SvgSource['blurs'] = new Map()
-  let lostEffects = false
+  let lostEffects = root.querySelector('[data-figma-bg-blur-radius]') !== null
+  let clips = 0
+  let clipShapes = 0
 
   const numberOf = (el: Element): string => el.getAttribute('data-n') ?? ''
   const standIn = (el: Element, attributes: Record<string, string>): Element => {
@@ -307,20 +383,25 @@ export function readSvg(text: string): SvgSource {
     el.replaceWith(rect)
     return true
   }
-  const cut = (el: Element, mask: Element): void => {
-    const id = `cut-${numberOf(mask)}`
-    if (!doc.getElementById(id)) {
-      const clip = doc.createElementNS(SVG_NS, 'clipPath')
-      clip.setAttribute('id', id)
-      clip.append(...[...mask.children].map((shape) => shape.cloneNode(true)))
-      root.append(clip)
+  /**
+   * Fabric only knows the nearest clip of a shape. The shapes of every clip are written before what they cut, to be
+   * measured like any other; `convert` cuts with them.
+   */
+  const cut = (el: Element, clip: Element): void => {
+    const rule = clip.localName === 'mask' ? 'fill-rule' : 'clip-rule'
+    const holder = doc.createElementNS(SVG_NS, 'g')
+    holder.setAttribute('data-clip-shape', String(clips))
+    holder.setAttribute('transform', `${el.getAttribute('transform') ?? ''} ${clip.getAttribute('transform') ?? ''}`)
+    for (const shape of clip.children) {
+      if (!shape.matches(SHAPES)) continue
+      // Each use of a clip has its own copy, as it can be moved or scaled differently.
+      if (++clipShapes > IMPORT_LIMITS.shapes * 2) throw new FigmaImportError('too_complex')
+      const copy = shape.cloneNode() as Element
+      copy.setAttribute('fill-rule', shape.closest(`[${rule}]`)?.getAttribute(rule) ?? 'nonzero')
+      holder.append(copy)
     }
-    if (el.hasAttribute('clip-path')) {
-      const holder = doc.createElementNS(SVG_NS, 'g')
-      el.replaceWith(holder)
-      holder.append(el)
-      holder.setAttribute('clip-path', `url(#${id})`)
-    } else el.setAttribute('clip-path', `url(#${id})`)
+    el.before(holder)
+    el.setAttribute('data-clip', `${el.getAttribute('data-clip') ?? ''} ${clips++}`.trim())
   }
 
   const fillWithPhoto = (el: Element, photo: PhotoSource): void => {
@@ -338,6 +419,7 @@ export function readSvg(text: string): SvgSource {
   const visit = (el: Element): void => {
     if (el.matches(DEFINITIONS)) return
     if (el.getAttribute('display') === 'none' || el.hasAttribute('data-figma-skip-parse')) return el.remove()
+    if (el.matches(DRAWN) && /^(?:hidden|collapse)$/.test(el.closest('[visibility]')?.getAttribute('visibility') ?? '')) return el.remove()
     if (el.hasAttribute('data-bundle') && asPicture(el)) return
 
     const filter = used(el, 'filter')
@@ -348,19 +430,26 @@ export function readSvg(text: string): SvgSource {
         if (asPicture(el)) return
         lostEffects = true
       } else if (effect !== 'none' && 'shadow' in effect) {
+        if (filter.querySelector('feMorphology[radius]:not([radius="0"])')) lostEffects = true
         shadows.set(numberOf(el), effect.shadow)
         el.setAttribute('data-shadow', numberOf(el))
-      } else if (effect !== 'none' && 'blur' in effect && alone) blurs.set(numberOf(alone), effect.blur)
+      } else if (effect !== 'none' && 'blur' in effect && alone) blurs.set(numberOf(alone), { size: effect.blur, from: numberOf(el) })
     }
     const mask = used(el, 'mask')
-    if (mask && onlyCuts(mask)) cut(el, mask)
-    else if (mask || used(el, 'clip-path')?.getAttribute('clipPathUnits') === 'objectBoundingBox') {
+    const clip = used(el, 'clip-path')
+    if ((mask && !onlyCuts(mask)) || (clip && !isPlainClip(clip))) {
       if (asPicture(el)) return
       lostEffects = true
     }
+    if (mask && onlyCuts(mask)) cut(el, mask)
+    if (clip && isPlainClip(clip)) cut(el, clip)
 
     const pattern = used(el, 'fill')
     const note = el.getAttribute('data-figma-gradient-fill')
+    if (note) {
+      lostEffects = true
+      el.setAttribute('fill', figmaGradientColor(note) ?? 'none')
+    }
     if (el.matches(SHAPES) && (pattern?.localName === 'pattern' || used(el, 'stroke')?.localName === 'pattern')) {
       const photo = pattern?.localName === 'pattern' && used(el, 'stroke')?.localName !== 'pattern' ? patternPhoto(pattern) : null
       if (photo) fillWithPhoto(el, photo)
@@ -368,8 +457,7 @@ export function readSvg(text: string): SvgSource {
     } else if (el.localName === 'image') {
       photos.set(numberOf(el), { ...photoFile(el), fit: el.getAttribute('preserveAspectRatio') ?? '' })
       el.replaceWith(standIn(el, { fill: '#000000' }))
-    } else if (note) el.setAttribute('fill', figmaGradientColor(note) ?? 'none')
-    else if (el.localName === 'line') {
+    } else if (el.localName === 'line') {
       const path = doc.createElementNS(SVG_NS, 'path')
       for (const { name, value } of [...el.attributes]) if (!name.includes(':')) path.setAttribute(name, value)
       path.setAttribute('d', `M${number(el, 'x1')} ${number(el, 'y1')}L${number(el, 'x2')} ${number(el, 'y2')}`)
@@ -385,7 +473,8 @@ export function readSvg(text: string): SvgSource {
   }
   for (const child of [...root.children]) visit(child)
   // Fabric would try to load the pictures of the definitions, and has no use for the rest.
-  root.querySelectorAll('image, pattern, mask, filter').forEach((el) => el.remove())
-  if (root.querySelectorAll(DRAWN).length > IMPORT_LIMITS.shapes) throw new FigmaImportError('too_complex')
-  return { width, height, svg: new XMLSerializer().serializeToString(doc), original, photos, pictures, shadows, blurs, lostEffects }
+  root.querySelectorAll('image, pattern, mask, filter, clipPath').forEach((el) => el.remove())
+  root.querySelectorAll('[clip-path]').forEach((el) => el.removeAttribute('clip-path'))
+  if (drawn(root).filter((el) => !el.hasAttribute('data-probe') && !el.closest('[data-clip-shape]')).length > IMPORT_LIMITS.shapes) throw new FigmaImportError('too_complex')
+  return { width, height, svg: new XMLSerializer().serializeToString(doc), original, photos, pictures, shadows, blurs, lostEffects, lostParts }
 }

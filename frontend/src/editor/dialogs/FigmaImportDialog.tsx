@@ -1,5 +1,6 @@
 import { errorMessage } from '@/features/dashboard/errorMessage'
 import { FigmaImportDialog as ImportWindow } from '@/features/figmaImport/FigmaImportDialog'
+import { storePictures } from '@/features/figmaImport/storePictures'
 import { msg } from '@/i18n/catalog'
 import { type DoryDocument, MAX_PAGES } from '@/types/document'
 import { useEditor } from '../context'
@@ -14,7 +15,7 @@ export function FigmaImportDialog() {
     try {
       const noRoom = () => editor.getDocument().pages.length + document.pages.length > MAX_PAGES
       if (noRoom()) return t.templates.noRoom
-      const stored = await editor.assets.persistInline(document)
+      const stored = await storePictures(editor.assets, document)
       // Read again: with live editing the design may have changed during the uploads.
       const applied = noRoom() ? null : applyTemplate(editor.getDocument(), editor.state.activePageId, stored, 'add-all')
       if (!applied) return t.templates.noRoom

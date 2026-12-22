@@ -2771,7 +2771,6 @@
   "app.Colour and size can change": "Cambiano colore e misura",
   "app.Effects": "Effetti",
   "app.Grain and the like come in as pictures: they move, but their colours can’t change": "Grana e simili arrivano come immagini: si spostano, ma non si ricolorano",
-  "app.Some Figma effects don’t exist in Doory and were left out.": "Alcuni effetti di Figma in Doory non ci sono e sono rimasti fuori.",
   "app.{font} isn’t among Doory’s fonts": "{font} non è fra i caratteri di Doory",
   "app.{fonts} aren’t among Doory’s fonts": "{fonts} non sono fra i caratteri di Doory",
   "app.For now the text uses another one": "Per ora il testo ne usa uno sostitutivo",
@@ -2793,5 +2792,8 @@
   "app.Choose other files": "Scegli altri file",
   "app.Go back": "Indietro",
   "app.Create the design": "Crea il progetto",
-  "app.Add as new pages": "Aggiungi come nuove pagine"
+  "app.Add as new pages": "Aggiungi come nuove pagine",
+  "app.Some Figma effects don’t exist in Doory: they were left out or made simpler.": "Alcuni effetti di Figma in Doory non ci sono: sono rimasti fuori o più semplici.",
+  "app.Some pictures or texts were left out: they aren’t inside the file, or Doory can’t read them.": "Qualche immagine o testo è rimasto fuori: non è dentro il file, o Doory non sa leggerlo.",
+  "app.There are many pictures: storing them can take a few minutes.": "Le immagini sono tante: per salvarle può volerci qualche minuto."
 }

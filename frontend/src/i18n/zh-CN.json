@@ -2771,7 +2771,6 @@
   "app.Colour and size can change": "颜色和大小可以更改",
   "app.Effects": "效果",
   "app.Grain and the like come in as pictures: they move, but their colours can’t change": "颗粒等效果以图片形式导入：可以移动，但不能改颜色",
-  "app.Some Figma effects don’t exist in Doory and were left out.": "部分 Figma 效果在 Doory 中不存在，已省略。",
   "app.{font} isn’t among Doory’s fonts": "{font} 不在 Doory 的字体中",
   "app.{fonts} aren’t among Doory’s fonts": "{fonts} 不在 Doory 的字体中",
   "app.For now the text uses another one": "文字暂时使用替代字体",
@@ -2793,5 +2792,8 @@
   "app.Choose other files": "选择其他文件",
   "app.Go back": "返回",
   "app.Create the design": "创建设计",
-  "app.Add as new pages": "添加为新页面"
+  "app.Add as new pages": "添加为新页面",
+  "app.Some Figma effects don’t exist in Doory: they were left out or made simpler.": "部分 Figma 效果在 Doory 中不存在：已省略或简化。",
+  "app.Some pictures or texts were left out: they aren’t inside the file, or Doory can’t read them.": "部分图片或文字未导入：它们不在文件中，或 Doory 无法读取。",
+  "app.There are many pictures: storing them can take a few minutes.": "图片较多：保存可能需要几分钟。"
 }

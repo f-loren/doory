@@ -52,8 +52,14 @@
 }
 
 /* In the footer, on the side the buttons leave free. */
+.waiting,
 .problem:not(:last-child) {
   flex: 1 1 15rem;
+}
+
+.waiting {
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
 }
 
 .how {

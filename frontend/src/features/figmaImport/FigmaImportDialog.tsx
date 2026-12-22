@@ -11,7 +11,7 @@ import type { UserFonts } from '@/editor/fonts/userFonts'
 import { msg } from '@/i18n/catalog'
 import { UploadFontsDialog } from '@/pages/dashboard/BrandPageUpload'
 import { type DocPage, type DoryDocument, SCHEMA_VERSION } from '@/types/document'
-import { Button, Dialog, Input, Spinner, Switch } from '@/ui'
+import { Button, Dialog, Input, Switch } from '@/ui'
 import { type ImportedPage, importSvg, type PartKind } from './convert'
 import { FigmaImportError, type FigmaImportProblem, IMPORT_LIMITS } from './svgSource'
 import styles from './FigmaImportDialog.module.css'
@@ -34,6 +34,10 @@ interface ReadPage extends ImportedPage {
 }
 
 const PREVIEW_SIDE = 1100
+/** With more pictures than this, storing them takes long enough to say so. */
+const MANY_PICTURES = 50
+/** What the server takes for a title, counted like it does. */
+const MAX_TITLE = 200
 
 const PROBLEMS: Record<FigmaImportProblem, string> = {
   not_svg: '“{name}” isn’t an SVG file that Doory can read.',
@@ -62,7 +66,7 @@ async function readFile(file: File, fonts: FontManager): Promise<ReadPage> {
   if (file.size > IMPORT_LIMITS.chars) throw new FigmaImportError('too_large')
   const page = await importSvg(await file.text(), fonts)
   const canvas = await renderPageToCanvas(page.page, page, { resolveSrc: async (src) => src, ensureFonts: (uses) => fonts.ensure(uses) }, { multiplier: Math.min(1, PREVIEW_SIDE / Math.max(page.width, page.height)) })
-  return { ...page, name: file.name.replace(/\.svg$/i, ''), preview: canvas.toDataURL('image/webp', 0.85), creditColor: creditColorOn(canvas) }
+  return { ...page, name: [...(file.name.replace(/\.svg$/i, '').trim() || file.name)].slice(0, MAX_TITLE).join(''), preview: canvas.toDataURL('image/webp', 0.85), creditColor: creditColorOn(canvas) }
 }
 
 /** `figma.com/community/file/123`: the address as short as it can be and still lead to the template. */
@@ -105,6 +109,11 @@ export function FigmaImportDialog({ onClose, fonts, userFonts, action, onImport 
   /** Reading that is no longer wanted (the window closed, other files chosen) must not come back. */
   const reading = useRef(0)
   useEffect(() => () => void reading.current++, [])
+  const content = useRef<HTMLDivElement>(null)
+  // A step takes the button that was pressed away with it, and the keyboard would be left outside the window.
+  useEffect(() => {
+    if (!uploading && (document.activeElement ?? document.body) === document.body) content.current?.closest<HTMLElement>('[role="dialog"]')?.focus({ preventScroll: true })
+  })
 
   const read = async (chosen: File[]): Promise<void> => {
     if (chosen.length === 0) return
@@ -206,14 +215,14 @@ export function FigmaImportDialog({ onClose, fonts, userFonts, action, onImport 
                 if (!busy) void read([...e.dataTransfer.files])
               }}
             >
-              {busy ? <Spinner size={36} /> : <FileUp size={36} aria-hidden="true" />}
+              <FileUp size={36} aria-hidden="true" />
               <div>
                 <p className={styles.zoneTitle} role="status">
                   {busy ? msg('Reading the files…') : msg('Drop the SVG files here')}
                 </p>
                 <p className={styles.small}>{msg('Each file becomes a page, in order of name')}</p>
               </div>
-              <Button disabled={busy !== null} onClick={() => input.current?.click()}>
+              <Button loading={busy !== null} onClick={() => input.current?.click()}>
                 {msg('Choose files')}
               </Button>
               <input
@@ -238,7 +247,7 @@ export function FigmaImportDialog({ onClose, fonts, userFonts, action, onImport 
           </Button>
         }
       >
-        <div className={styles.how}>
+        <div ref={content} className={styles.how}>
           <ol className={styles.steps}>
             <li>{msg('Open the template in Figma and click the edge of the page you want.')}</li>
             <li>{msg('At the bottom of the right column, add an “Export” and choose SVG.')}</li>
@@ -299,7 +308,13 @@ export function FigmaImportDialog({ onClose, fonts, userFonts, action, onImport 
             </>
           ) : (
             <>
-              {alert}
+              {busy === 'importing' && count('photo') + count('effect') > MANY_PICTURES ? (
+                <p className={styles.waiting} role="status">
+                  {msg('There are many pictures: storing them can take a few minutes.')}
+                </p>
+              ) : (
+                alert
+              )}
               <Button variant="ghost" disabled={busy !== null} onClick={back}>
                 {msg('Go back')}
               </Button>
@@ -310,7 +325,7 @@ export function FigmaImportDialog({ onClose, fonts, userFonts, action, onImport 
           )
         }
       >
-        <div className={styles.review}>
+        <div ref={content} className={styles.review}>
           {asksForText ? (
             <div className={styles.warning}>
               <TriangleAlert size={18} aria-hidden="true" />
@@ -334,7 +349,8 @@ export function FigmaImportDialog({ onClose, fonts, userFonts, action, onImport 
               </li>
             ))}
           </ul>
-          {pages.some((p) => p.lostEffects) ? <p className={styles.small}>{msg('Some Figma effects don’t exist in Doory and were left out.')}</p> : null}
+          {pages.some((p) => p.lostEffects) ? <p className={styles.small}>{msg('Some Figma effects don’t exist in Doory: they were left out or made simpler.')}</p> : null}
+          {pages.some((p) => p.lostParts) ? <p className={styles.small}>{msg('Some pictures or texts were left out: they aren’t inside the file, or Doory can’t read them.')}</p> : null}
           {missing.length > 0 ? (
             <div className={styles.warning}>
               <TriangleAlert size={18} aria-hidden="true" />
@@ -345,7 +361,7 @@ export function FigmaImportDialog({ onClose, fonts, userFonts, action, onImport 
                 <p>{msg('For now the text uses another one')}</p>
               </div>
               {userFonts.getSnapshot().canManage ? (
-                <Button size="sm" variant="secondary" loading={busy === 'reading'} disabled={busy !== null} onClick={() => setUploading(true)}>
+                <Button size="sm" variant="secondary" loading={busy === 'reading'} disabled={busy === 'importing'} onClick={() => setUploading(true)}>
                   {msg('Upload font')}
                 </Button>
               ) : null}
