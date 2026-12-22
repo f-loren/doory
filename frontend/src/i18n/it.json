@@ -2735,5 +2735,15 @@
   "app.Manage all {count}": "Gestisci tutti e {count}",
   "app.Untitled template": "Modello senza titolo",
   "app.Signing in is not available on this site. Ask an administrator for help.": "L’accesso non è disponibile su questo sito. Chiedi aiuto a un amministratore.",
-  "app.An account with this email address already exists. Ask an administrator to connect it to single sign-on.": "Esiste già un account con questo indirizzo email. Chiedi a un amministratore di collegarlo al single sign-on."
+  "app.An account with this email address already exists. Ask an administrator to connect it to single sign-on.": "Esiste già un account con questo indirizzo email. Chiedi a un amministratore di collegarlo al single sign-on.",
+  "app.Inspo": "Inspo",
+  "app.Archive of typographic posters": "Archivio di poster tipografici",
+  "app.Visual identities and photography": "Identità visive e fotografia",
+  "app.Lettering and typographic posters": "Lettere e poster tipografici",
+  "app.Posters, illustration and zines": "Poster, illustrazione e zine",
+  "app.Risograph printing": "Stampa risograph",
+  "app.Page of the picture": "Pagina dell’immagine",
+  "app.A new picture every time you open this page.": "Un’immagine nuova ogni volta che apri la pagina.",
+  "app.The sites open in another tab.": "I siti si aprono in un’altra scheda.",
+  "app.Templates to edit: pick one, export it as SVG and open it in Doory": "Modelli da modificare: scegline uno, esportalo in SVG e aprilo in Doory"
 }

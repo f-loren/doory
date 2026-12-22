@@ -265,6 +265,10 @@ STOCK_PROVIDER_SETTINGS = {
     for name, (cache_seconds, safesearch) in _STOCK_DEFAULTS.items()
 }
 
+# The dashboard's Inspo page (apps.assets.inspo): on, the server reads the address of a random picture on each
+# inspiration site and the browser loads it from there. Off, the page only has the links.
+INSPO_IMAGES_ENABLED = env.bool("INSPO_IMAGES_ENABLED", default=False)
+
 # ---- DRF ----
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": ["rest_framework.authentication.SessionAuthentication"],

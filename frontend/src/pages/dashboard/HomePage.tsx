@@ -1,5 +1,5 @@
 import { msg } from '@/i18n/catalog'
-import { ArrowRight, LayoutGrid } from 'lucide-react'
+import { ArrowRight, LayoutGrid, Lightbulb } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { LazyCreateDesignDialog } from '@/features/create/LazyCreateDesignDialog'
@@ -12,7 +12,7 @@ import { noteUsedSize, useSizeChoices, yourSizes } from '@/lib/sizePresets/choic
 import { TemplateCard } from '@/features/templates/TemplateCard'
 import { useDesignsList, useTemplatesList } from '@/lib/api/hooks'
 import { usePageTitle } from '@/lib/usePageTitle'
-import { Button, EmptyState, Skeleton } from '@/ui'
+import { Button, EmptyState, LinkButton, Skeleton } from '@/ui'
 import styles from './pageStyles.module.css'
 import homeStyles from './HomePage.module.css'
 
@@ -61,6 +61,7 @@ export default function HomePage() {
           <div className={homeStyles.heroLinks}>
             <Link to="/create">{msg("Custom size")}</Link>
             <Link to="/dashboard/templates">{msg("Start from a template")}</Link>
+            <LinkButton to="/dashboard/inspo" variant="secondary" leftIcon={<Lightbulb size={16} aria-hidden="true" />}>{msg("Inspo")}</LinkButton>
           </div>
         </div>
         <ul className={homeStyles.chips}>

@@ -26,6 +26,7 @@ const DashboardTemplatesPage = lazy(() => import('@/pages/dashboard/TemplatesPag
 const MyTemplatesPage = lazy(() => import('@/pages/dashboard/MyTemplatesPage'))
 const BrandPage = lazy(() => import('@/pages/dashboard/BrandPage'))
 const UploadsPage = lazy(() => import('@/pages/dashboard/UploadsPage'))
+const InspoPage = lazy(() => import('@/pages/dashboard/InspoPage'))
 const TrashPage = lazy(() => import('@/pages/dashboard/TrashPage'))
 const SettingsPage = lazy(() => import('@/pages/dashboard/SettingsPage'))
 
@@ -84,6 +85,7 @@ export const routes: RouteObject[] = [
               { path: 'dashboard/my-templates', element: localizedView(() => <MyTemplatesPage />) },
               { path: 'dashboard/brand', element: localizedView(() => <BrandPage />) },
               { path: 'dashboard/uploads', element: localizedView(() => <UploadsPage />) },
+              { path: 'dashboard/inspo', element: localizedView(() => <InspoPage />) },
               { path: 'dashboard/trash', element: localizedView(() => <TrashPage />) },
               { path: 'settings', element: localizedView(() => <SettingsPage />) },
               { path: '*', element: localizedView(() => <NotFoundPage />) },

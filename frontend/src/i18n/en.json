@@ -2735,5 +2735,15 @@
   "app.Manage all {count}": "Manage all {count}",
   "app.Untitled template": "Untitled template",
   "app.Signing in is not available on this site. Ask an administrator for help.": "Signing in is not available on this site. Ask an administrator for help.",
-  "app.An account with this email address already exists. Ask an administrator to connect it to single sign-on.": "An account with this email address already exists. Ask an administrator to connect it to single sign-on."
+  "app.An account with this email address already exists. Ask an administrator to connect it to single sign-on.": "An account with this email address already exists. Ask an administrator to connect it to single sign-on.",
+  "app.Inspo": "Inspo",
+  "app.Archive of typographic posters": "Archive of typographic posters",
+  "app.Visual identities and photography": "Visual identities and photography",
+  "app.Lettering and typographic posters": "Lettering and typographic posters",
+  "app.Posters, illustration and zines": "Posters, illustration and zines",
+  "app.Risograph printing": "Risograph printing",
+  "app.Page of the picture": "Page of the picture",
+  "app.A new picture every time you open this page.": "A new picture every time you open this page.",
+  "app.The sites open in another tab.": "The sites open in another tab.",
+  "app.Templates to edit: pick one, export it as SVG and open it in Doory": "Templates to edit: pick one, export it as SVG and open it in Doory"
 }

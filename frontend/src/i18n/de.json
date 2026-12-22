@@ -2735,5 +2735,15 @@
   "app.Manage all {count}": "Alle {count} verwalten",
   "app.Untitled template": "Unbenannte Vorlage",
   "app.Signing in is not available on this site. Ask an administrator for help.": "Die Anmeldung ist auf dieser Website nicht möglich. Bitte die Administration um Hilfe.",
-  "app.An account with this email address already exists. Ask an administrator to connect it to single sign-on.": "Ein Konto mit dieser E-Mail-Adresse existiert bereits. Bitten Sie eine Administratorin oder einen Administrator, es mit dem Single Sign-on zu verbinden."
+  "app.An account with this email address already exists. Ask an administrator to connect it to single sign-on.": "Ein Konto mit dieser E-Mail-Adresse existiert bereits. Bitten Sie eine Administratorin oder einen Administrator, es mit dem Single Sign-on zu verbinden.",
+  "app.Inspo": "Inspo",
+  "app.Archive of typographic posters": "Archiv typografischer Plakate",
+  "app.Visual identities and photography": "Visuelle Identitäten und Fotografie",
+  "app.Lettering and typographic posters": "Schriften und typografische Plakate",
+  "app.Posters, illustration and zines": "Plakate, Illustration und Zines",
+  "app.Risograph printing": "Risografie-Druck",
+  "app.Page of the picture": "Seite des Bildes",
+  "app.A new picture every time you open this page.": "Jedes Mal ein neues Bild, wenn du diese Seite öffnest.",
+  "app.The sites open in another tab.": "Die Websites öffnen sich in einem anderen Tab.",
+  "app.Templates to edit: pick one, export it as SVG and open it in Doory": "Vorlagen zum Bearbeiten: Wähle eine aus, exportiere sie als SVG und öffne sie in Doory"
 }
