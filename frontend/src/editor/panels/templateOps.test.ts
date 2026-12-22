@@ -92,6 +92,14 @@ describe('applyTemplate', () => {
     expect(out?.doc.pages[2].background).toMatchObject({ type: 'solid', color: '#000000' })
   })
 
+  it('add-all takes the place of the blank pages of an empty design', () => {
+    const doc = design(300, 300, false)
+    const out = applyTemplate(doc, doc.pages[0].id, template(1080, 1350, 3), 'add-all')
+    expect(out?.doc.pages).toHaveLength(3)
+    expect(out?.doc).toMatchObject({ width: 1080, height: 1350 })
+    expect(out?.activePageId).toBe(out?.doc.pages[0].id)
+  })
+
   it('an empty design takes the size of the template; one with content keeps its own', () => {
     const blank = design(300, 300, false)
     const empty = applyTemplate(blank, blank.pages[0].id, template(1080, 1080), 'replace')

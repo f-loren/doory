@@ -47,7 +47,7 @@ export interface Setup {
 }
 
 /** An editor on `doc` (default: one 800 x 600 page) whose first page is mounted and loaded. */
-export async function setupEditor(options: { doc?: DoryDocument; mode?: 'guest' | 'shared-view'; objects?: DocObject[] } = {}): Promise<Setup> {
+export async function setupEditor(options: { doc?: DoryDocument; mode?: 'guest' | 'account' | 'shared-view'; objects?: DocObject[] } = {}): Promise<Setup> {
   const doc = options.doc ?? createBlankDocument(800, 600)
   if (options.objects) doc.pages[0] = { ...doc.pages[0], objects: options.objects }
   const engine = new EditorEngine({ adapter: createMemoryAdapter().adapter, document: doc, meta: { id: 'd1', title: 'Test', mode: options.mode ?? 'guest' }, ephemeral: true })

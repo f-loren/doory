@@ -423,6 +423,32 @@ export interface TemplateDetail extends TemplateSummary {
   description: string
   document: DoryDocument
 }
+/** A design a member saved to start from: for every member of the club, or (`is_private`) for its author only. */
+export interface ClubTemplate {
+  id: string
+  title: string
+  width: number
+  height: number
+  page_count: number
+  preset: string
+  thumbnail_url: string | null
+  is_private: boolean
+  /** Hidden for everybody, and still there to put back. */
+  is_removed: boolean
+  /** Empty when the member's account is gone. */
+  author: string
+  mine: boolean
+  updated_at: string
+}
+export interface ClubTemplateDetail extends ClubTemplate {
+  document: DoryDocument
+}
+/** The template a design comes from; `changed`: somebody has updated it since. */
+export interface ClubTemplateOrigin extends ClubTemplate {
+  changed: boolean
+}
+/** A new template, made from one of the member's designs, from a document or from another template. */
+export type ClubTemplateInput = { title: string; is_private: boolean } & ({ design: string } | { document: DoryDocument } | { template: string })
 export interface TemplateQuery {
   category?: string
   q?: string

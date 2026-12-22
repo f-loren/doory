@@ -3,6 +3,9 @@ import { ArrowRight, LayoutGrid, Lightbulb } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { LazyCreateDesignDialog } from '@/features/create/LazyCreateDesignDialog'
+import { ClubTemplateCard } from '@/features/club/templates/ClubTemplateCard'
+import { useClubTemplateActions, useClubTemplates } from '@/features/club/templates/useClubTemplates'
+import clubStyles from '@/features/club/templates/ClubTemplates.module.css'
 import { DesignTile } from '@/features/dashboard/DesignTile'
 import { RestoreProjectButton } from '@/features/landing/LocalDesignsStrip'
 import bunny from '@/assets/bunny-sticker.webp'
@@ -41,6 +44,8 @@ export default function HomePage() {
   const recent = useDesignsList({ ordering: '-updated_at', page_size: 8 })
   const starred = useDesignsList({ starred: true, ordering: '-updated_at', page_size: 4 })
   const templates = useTemplatesList({ page_size: 8 })
+  const { club } = useClubTemplates()
+  const clubActions = useClubTemplateActions()
   const recentItems = recent.data?.pages[0]?.results ?? []
   const starredItems = starred.data?.pages[0]?.results ?? []
   const templateItems = templates.data?.pages[0]?.results ?? []
@@ -91,6 +96,24 @@ export default function HomePage() {
         <img className={homeStyles.bunny} src={bunny} alt="" width={523} height={713} draggable={false} />
       </section>
 
+      {club.length > 0 ? (
+        <section aria-labelledby="club-templates" className={styles.section}>
+          <div className={styles.sectionHeader}>
+            <h2 id="club-templates" className={styles.sectionTitle}>
+              {msg('Club templates')}
+            </h2>
+            <Link to="/dashboard/templates">{msg('View all')}</Link>
+          </div>
+          <ul className={clubStyles.strip}>
+            {club.slice(0, 8).map((template) => (
+              <li key={template.id}>
+                <ClubTemplateCard template={template} actions={clubActions} compact />
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
       <section aria-labelledby="recent" className={styles.section}>
         <div className={styles.sectionHeader}>
           <h2 id="recent" className={styles.sectionTitle}>
@@ -131,7 +154,7 @@ export default function HomePage() {
         </section>
       ) : null}
 
-      {templateItems.length > 0 ? (
+      {templateItems.length > 0 && club.length === 0 ? (
         <section aria-labelledby="start-template" className={styles.section}>
           <div className={styles.sectionHeader}>
             <h2 id="start-template" className={styles.sectionTitle}>

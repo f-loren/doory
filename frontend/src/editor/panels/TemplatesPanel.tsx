@@ -1,9 +1,10 @@
 import { FilePlus2, Files, Maximize2, Replace } from 'lucide-react'
 import { useLocale } from '@/i18n/useLocale'
 import { useMemo, useRef, useState } from 'react'
-import type { TemplateSummary } from '@/types/api'
+import type { ClubTemplate, TemplateSummary } from '@/types/api'
 import type { DoryDocument } from '@/types/document'
 import { useMyTemplates } from '@/features/templates/useMyTemplates'
+import { clubTemplatesApi } from '@/lib/api'
 import { currentMyTemplatesOwner, type MyTemplate } from '@/lib/myTemplates'
 import { useEditor, useEditorState } from '../context'
 import { migrateDocument } from '../engine/migrations'
@@ -11,11 +12,13 @@ import { formatSize, getPageSize, sameSize } from '../engine/pageSizes'
 import { useAsyncList } from '../hooks/useAsyncList'
 import { useDebounced } from '../hooks/useDebounced'
 import { useSentinel } from '../hooks/useSentinel'
+import { stillsOnly } from '../stillsOnly'
 import { t } from '../strings'
 import { Menu, type MenuItem } from '../ui/Menu'
 import { pageSize } from '../engine/docOps'
 import { Skeleton } from '../ui/Skeleton'
 import ed from '../chrome/ed.module.css'
+import { ClubTemplates } from './ClubTemplates'
 import { type CategoryEntry, CategoryMenu, LibrarySearch } from './library'
 import { splitColumns } from './masonry'
 import { type TemplateMode, applyTemplate, singlePageTemplate } from './templateOps'
@@ -39,6 +42,7 @@ interface TemplateChoice {
 
 const ORIENTATIONS: readonly Orientation[] = ['portrait', 'landscape', 'square']
 const PAGE_SIZE = 24
+const NONE: MyTemplate[] = []
 
 const filterKey = (f: Filter): string => (f.type === 'all' ? 'all' : f.type === 'category' ? `c:${f.slug}` : `o:${f.value}`)
 
@@ -57,7 +61,10 @@ export function TemplatesPanel({ close }: { close: () => void }) {
   const anchor = useRef<HTMLElement | null>(null)
   const q = useDebounced(query.trim(), 250)
   const templates = editor.adapter.services.templates
-  const mine = useMyTemplates(currentMyTemplatesOwner())
+  const club = stillsOnly(editor)
+  const browserTemplates = useMyTemplates(currentMyTemplatesOwner())
+  // A club keeps them on the server, with its own.
+  const mine = club ? NONE : browserTemplates
 
   const categories = useAsyncList<{ slug: string; name: string; count: number }>(
     () =>
@@ -169,6 +176,20 @@ export function TemplatesPanel({ close }: { close: () => void }) {
     setChoose(choice)
   }
 
+  const pickClub = (tpl: ClubTemplate, el: HTMLElement): void => {
+    const choice: TemplateChoice = {
+      id: tpl.id,
+      title: tpl.title,
+      width: tpl.width,
+      height: tpl.height,
+      pageCount: tpl.page_count,
+      load: async () => migrateDocument((await clubTemplatesApi.get(tpl.id)).document),
+    }
+    // A carousel comes in whole when there is nothing in the design yet.
+    if (tpl.page_count > 1 && editor.getDocument().pages.every((p) => p.objects.length === 0)) void apply(choice, 'add-all')
+    else pick(choice, el)
+  }
+
   /** A variant replaces the active page when it is empty, and becomes a new page otherwise. */
   const applyVariant = (choice: TemplateChoice): void => {
     const active = editor.getDocument().pages.find((p) => p.id === editor.state.activePageId)
@@ -221,9 +242,8 @@ export function TemplatesPanel({ close }: { close: () => void }) {
     })
   }, [mine, filter, q])
   const hasMine = mineFiltered.length > 0
-  return (
+  const catalogue = (
     <>
-      <LibrarySearch value={query} onChange={setQuery} placeholder={t.templates.search} clearLabel={t.templates.clearSearch} testId="template-search" />
       <CategoryMenu name={t.templates.category} label={label} entries={menu.entries} activeId={filterKey(filter)} onSelect={(id) => setFilter(menu.byId.get(id) ?? { type: 'all' })} testId="template-category" />
 
       {hasMine ? (
@@ -291,6 +311,22 @@ export function TemplatesPanel({ close }: { close: () => void }) {
         ) : null}
         <div ref={sentinel} className={stickers.sentinel} />
       </div>
+    </>
+  )
+  return (
+    <>
+      <LibrarySearch value={query} onChange={setQuery} placeholder={t.templates.search} clearLabel={t.templates.clearSearch} testId="template-search" />
+      {club ? (
+        <div className={styles.clubScroll}>
+          <ClubTemplates q={q} busy={busy} onPick={pickClub} />
+          <details className={styles.fold} open={q !== '' && list.items.length > 0}>
+            <summary>{t.templates.doory}</summary>
+            {catalogue}
+          </details>
+        </div>
+      ) : (
+        catalogue
+      )}
       {choose ? <Menu label={t.templates.use(choose.title)} items={items} anchorRef={anchor} onClose={() => setChoose(null)} /> : null}
     </>
   )

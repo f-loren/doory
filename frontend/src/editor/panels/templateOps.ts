@@ -15,7 +15,7 @@ import { type PageSize, isUniform, normalizeSizes, sameSize } from '../engine/pa
  * `replace`: the first template page takes the place of the active page and is scaled to its size.
  * `replace-resize`: the same, and the page takes the template's size.
  * `add`: the first template page becomes a new page after the active one, at its own size.
- * `add-all`: every template page does.
+ * `add-all`: every template page does; in a design that is still empty they take the place of its blank pages.
  */
 export type TemplateMode = 'replace' | 'replace-resize' | 'add' | 'add-all'
 
@@ -103,10 +103,12 @@ export function applyTemplate(doc: DoryDocument, activePageId: string, template:
     return { doc: normalizeSizes({ ...doc, pages }), activePageId: current.id, added: 0 }
   }
 
-  const room = MAX_PAGES - doc.pages.length
+  const blank = mode === 'add-all' && !hasContent(doc)
+  const room = MAX_PAGES - (blank ? 0 : doc.pages.length)
   const pages = ownSizeTemplatePages(template)
   const incoming = (mode === 'add' ? pages.slice(0, 1) : pages).slice(0, Math.max(0, room))
   if (incoming.length === 0) return null
+  if (blank) return { doc: normalizeSizes({ ...doc, pages: incoming }), activePageId: incoming[0].id, added: incoming.length }
   const next = doc.pages.slice()
   next.splice(index + 1, 0, ...incoming)
   return { doc: normalizeSizes({ ...doc, pages: next }), activePageId: incoming[0].id, added: incoming.length }
