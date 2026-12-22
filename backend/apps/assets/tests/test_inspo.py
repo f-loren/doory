@@ -64,7 +64,8 @@ def test_a_picture_with_its_title_and_page(api, net):
         (
             "visuelle",
             '<a href="https://visuelle.co.uk/nubank/">x</a><a href="https://visuelle.co.uk/">home</a>'
-            '<img src="https://visuelle.co.uk/wp-content/uploads/a.webp"><a href="https://example.com/a/">x</a>',
+            '<img src="https://visuelle.co.uk/wp-content/uploads/a.webp"><a href="https://example.com/a/">x</a>'
+            '<link rel="alternate" href="https://visuelle.co.uk/feed/">',
             ["https://visuelle.co.uk/nubank/"],
         ),
         (
@@ -140,6 +141,18 @@ def test_only_https_pictures(api, net, image):
     net.add(SITEMAP, listing(POSTER))
     net.add(POSTER, page("Poster", image))
     assert get(api).status_code == 502
+
+
+def test_share_cards_with_the_title_over_the_picture_are_skipped(net):
+    url = "https://peopleofprint.com/shop/ugly-books/"
+    net.add(url, page("Ugly Books", "https://jetpack.com/redirect/?source=sigenerate&amp;query=t%3Dx"))
+    assert inspo._picture(url) is None
+
+
+def test_the_site_is_not_named_again_in_the_title(net):
+    url = "https://peopleofprint.com/shop/ugly-books/"
+    net.add(url, page("People of Print: Ugly Books", "https://peopleofprint.com/a.jpg"))
+    assert inspo._picture(url)["title"] == "Ugly Books"
 
 
 def test_redirects_stay_on_the_site(net):

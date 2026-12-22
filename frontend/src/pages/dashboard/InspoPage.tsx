@@ -22,8 +22,9 @@ const NEW_TAB = { target: '_blank', rel: 'noopener noreferrer' } as const
 
 /** A site with a picture of its own, loaded from the site and linked to its page there; without one, its name in large type. */
 function SiteTile({ site, pictures }: { site: (typeof SITES)[number]; pictures: boolean }) {
-  // Never kept: opening the page again asks for another picture.
-  const { data, isLoading } = useQuery({ queryKey: ['inspo', site.id], queryFn: ({ signal }) => inspoApi.picture(site.id, signal), enabled: pictures, retry: false, staleTime: Infinity, gcTime: 0 })
+  // Never kept: opening the page again asks for another picture. The second try is for the day's first opening, when
+  // the server may still be reading the site for someone else and has no picture to show meanwhile.
+  const { data, isLoading } = useQuery({ queryKey: ['inspo', site.id], queryFn: ({ signal }) => inspoApi.picture(site.id, signal), enabled: pictures, retry: 1, retryDelay: 3000, staleTime: Infinity, gcTime: 0 })
   const [broken, setBroken] = useState(false)
   const picture = broken ? undefined : data
 

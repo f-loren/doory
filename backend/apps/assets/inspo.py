@@ -50,7 +50,7 @@ SITES = {
         "https://www.typographicposters.com/sitemaps/sitemap-posters.xml",
         r"https://www\.typographicposters\.com/[a-z0-9-]+/[0-9a-f]{24}\b",
     ),
-    "visuelle": Site("https://visuelle.co.uk/", r"https://visuelle\.co\.uk/[a-z0-9-]+/(?=[\"'])"),
+    "visuelle": Site("https://visuelle.co.uk/", r"(?<=<a href=\")https://visuelle\.co\.uk/[a-z0-9-]+/(?=\")"),
     "type01": Site(
         "https://type-01.com/wp-json/wp/v2/posts?per_page=100&_fields=link",
         r"https://type-01\.com/[a-z0-9-]+/(?=\")",
@@ -63,9 +63,10 @@ SITES = {
         r"https://peopleofprint\.com/(?:[a-z0-9-]+/)+(?=\")",
     ),
 }
-# "Dali Fragrance — visuelle": the tile already says whose picture it is.
+# "Dali Fragrance — visuelle", "People of Print: Ugly Books": the tile already says whose picture it is.
 _SITE_IN_TITLE = re.compile(
-    r"\s+[-\u2013\u2014|]\s+(?:typo/graphic posters|visuelle|type ?01|it.s nice that|people of print).*$",
+    r"^people of print:\s+"
+    r"|\s+[-\u2013\u2014|]\s+(?:typo/graphic posters|visuelle|type ?01|it.s nice that|people of print).*$",
     re.IGNORECASE,
 )
 
@@ -140,6 +141,8 @@ def _picture(page: str) -> dict[str, str] | None:
     parser.feed(_read(page))
     image = providers._https_link(urljoin(page, parser.found.get("og:image", "")))
     if not image or image == page:
+        return None
+    if urlsplit(image).hostname == "jetpack.com":  # a share card: the title in large type over the picture
         return None
     title = _SITE_IN_TITLE.sub("", " ".join(parser.found.get("og:title", "").split()))
     return {"title": title[:200], "page_url": page, "image_url": image}
