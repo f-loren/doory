@@ -1,6 +1,7 @@
 import { useLocale } from '@/i18n/useLocale'
 import { useState, useSyncExternalStore } from 'react'
 import { commands } from '../commands'
+import { stillsOnly } from '../stillsOnly'
 import { useEditor } from '../context'
 import { formatShortcut } from '../shortcuts'
 import { t } from '../strings'
@@ -28,7 +29,7 @@ export function ShortcutsDialog() {
     const needle = filter.trim().toLowerCase()
     const map = new Map<string, { label: string; keys: string[] }[]>()
     for (const c of all) {
-      if (!c.shortcut) continue
+      if (!c.shortcut || (c.motion && stillsOnly(editor))) continue
       if (needle && !c.label.toLowerCase().includes(needle) && !formatShortcut(c.shortcut).toLowerCase().includes(needle)) continue
       const g = c.group ?? t.menuMisc.otherGroup
       const rows = map.get(g) ?? []

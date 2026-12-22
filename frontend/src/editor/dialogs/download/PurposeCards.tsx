@@ -28,8 +28,8 @@ export function PurposeCards({ purposes, value, onPick }: PurposeCardsProps) {
               <span className={styles.purposeText}>
                 <strong>{purpose.label}</strong>
                 <small>{purpose.hint}</small>
+                {purpose.own ? <span className={styles.star}>{t.dialog.downloadYourSize}</span> : null}
               </span>
-              {purpose.own ? <span className={styles.star}>{t.dialog.downloadYourSize}</span> : null}
             </button>
           )
         })}

@@ -44,6 +44,7 @@ import {
   stickerSize,
   textScale,
 } from '../objects/factories'
+import { brandText } from '../text/brandText'
 import { primaryFamily } from '../text/fontStack'
 import { applyCurve } from '../objects/curvedText'
 import { CURVE_DEFAULT_AMOUNT } from '../text/curve'
@@ -111,11 +112,16 @@ export class InsertApi {
 
   /* -------------------------------------------------------------------- text */
 
+  private brandText(preset: TextPreset, pageId = this.engine.state.activePageId): ReturnType<typeof brandText> {
+    return brandText(preset, this.engine.getPage(pageId)?.background)
+  }
+
   async text(preset: TextPreset): Promise<void> {
     const spec = TEXT_PRESETS[preset]
-    await this.engine.fonts.load(primaryFamily(spec.font), spec.weight)
+    const brand = this.brandText(preset)
+    await this.engine.fonts.load(primaryFamily(brand.fontFamily ?? spec.font), spec.weight)
     const page = this.engine.pageSizeOf(this.engine.state.activePageId)
-    await this.add([createTextbox(page, this.center(), { preset })], t.history.addText, { edit: true })
+    await this.add([createTextbox(page, this.center(), { preset, ...brand })], t.history.addText, { edit: true })
   }
 
   /**
@@ -124,13 +130,14 @@ export class InsertApi {
    */
   async curvedText(direction: 'up' | 'down'): Promise<void> {
     const page = this.engine.pageSizeOf(this.engine.state.activePageId)
-    await this.engine.fonts.load(primaryFamily(HEADING_FONT), 700)
+    const { fontFamily = HEADING_FONT, fill = TEXT_PRESETS.heading.color } = this.brandText('heading')
+    await this.engine.fonts.load(primaryFamily(fontFamily), 700)
     const k = textScale(page.width, page.height)
     const obj = createIText(t.textPanel.curved, this.center(), {
-      fontFamily: HEADING_FONT,
+      fontFamily,
       fontSize: Math.round(28 * k),
       fontWeight: 700,
-      fill: TEXT_PRESETS.heading.color,
+      fill,
       textAlign: 'center',
     })
     applyCurve(obj, direction === 'up' ? -CURVE_DEFAULT_AMOUNT : CURVE_DEFAULT_AMOUNT)
@@ -140,8 +147,9 @@ export class InsertApi {
   /** Adds a bulleted or numbered list with three sample lines. */
   async list(style: 'bullet' | 'number'): Promise<void> {
     const page = this.engine.pageSizeOf(this.engine.state.activePageId)
-    await this.engine.fonts.load(primaryFamily(BODY_FONT), 400)
-    const obj = createTextbox(page, this.center(), { text: applyListStyle(t.textPanel.listSample.join('\n'), style), preset: 'body', textAlign: 'left' })
+    const brand = this.brandText('body')
+    await this.engine.fonts.load(primaryFamily(brand.fontFamily ?? BODY_FONT), 400)
+    const obj = createTextbox(page, this.center(), { text: applyListStyle(t.textPanel.listSample.join('\n'), style), preset: 'body', textAlign: 'left', ...brand })
     Object.assign(obj, { listStyle: style })
     await this.add([obj], style === 'bullet' ? t.history.addBulletedList : t.history.addNumberedList)
   }
@@ -149,11 +157,12 @@ export class InsertApi {
   /** Click-to-type / drag-to-create. `rect.x` is the horizontal centre of the box, `y` the top of the first line. */
   async textAt(pageId: string, rect: { x: number; y: number; width: number }): Promise<void> {
     const spec = TEXT_PRESETS.body
-    await this.engine.fonts.load(primaryFamily(spec.font), spec.weight)
+    const brand = this.brandText('body', pageId)
+    await this.engine.fonts.load(primaryFamily(brand.fontFamily ?? spec.font), spec.weight)
     const page = this.engine.pageSizeOf(pageId)
     const k = textScale(page.width, page.height)
     const width = rect.width > 0 ? rect.width : Math.round(300 * k)
-    const t0 = createTextbox(page, { x: rect.x, y: rect.y }, { text: '', preset: 'body', width, textAlign: 'left', fontSize: Math.round(20 * k), fill: '#1a1a2e' })
+    const t0 = createTextbox(page, { x: rect.x, y: rect.y }, { text: '', preset: 'body', width, textAlign: 'left', fontSize: Math.round(20 * k), fill: '#1a1a2e', ...brand })
     const centerX = rect.width > 0 ? rect.x : rect.x + width / 2
     t0.set({ left: centerX, top: rect.y + t0.getScaledHeight() / 2 })
     t0.setCoords()

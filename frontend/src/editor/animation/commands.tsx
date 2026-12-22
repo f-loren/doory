@@ -11,10 +11,11 @@ import { playbackOf } from './playback'
 import { pageHasAnimation } from './model'
 import { previewLengthMs } from './timelineMath'
 
-registerCommand(writableMetadata({ id: 'view.timeline', get label() { return t.animation.cmd.timeline }, shortcut: 'Shift+T', get group() { return t.cmdGroup.view }, icon: <Clapperboard size={18} />, run: (e) => toggleTimeline(e) }))
+registerCommand(writableMetadata({ id: 'view.timeline', motion: true, get label() { return t.animation.cmd.timeline }, shortcut: 'Shift+T', get group() { return t.cmdGroup.view }, icon: <Clapperboard size={18} />, run: (e) => toggleTimeline(e) }))
 
 registerCommand(writableMetadata({
   id: 'view.playPage',
+  motion: true,
   get label() { return t.animation.cmd.playPage },
   shortcut: 'Shift+Enter',
   get group() { return t.cmdGroup.view },
@@ -29,4 +30,4 @@ registerCommand(writableMetadata({
   },
 }))
 
-registerCommand(writableMetadata({ id: 'view.animate', get label() { return t.animation.cmd.animate }, get group() { return t.cmdGroup.view }, icon: <Sparkles size={18} />, run: (e) => e.patchUi({ panelId: e.state.ui.panelId === 'animate' ? null : 'animate' }), enabled: ({ state }) => !state.readOnly }))
+registerCommand(writableMetadata({ id: 'view.animate', motion: true, get label() { return t.animation.cmd.animate }, get group() { return t.cmdGroup.view }, icon: <Sparkles size={18} />, run: (e) => e.patchUi({ panelId: e.state.ui.panelId === 'animate' ? null : 'animate' }), enabled: ({ state }) => !state.readOnly }))

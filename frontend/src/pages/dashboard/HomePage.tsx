@@ -29,13 +29,14 @@ function TileSkeletons({ count }: { count: number }) {
   )
 }
 
-const EDITORIAL_ORDER = ['instagram-carousel-3-4', 'a5-spread', 'a5'] as const
-const EDITORIAL_SET = new Set<string>(EDITORIAL_ORDER)
+/** The club's own sizes: Instagram first, then print; the fanzine is laid out in another program, so its sizes close the row. */
+const CLUB_ORDER = ['instagram-carousel-3-4', 'instagram-portrait', 'instagram-post', 'instagram-story', 'a3', 'a4', 'a5', 'a5-spread']
+const rank = (id: string): number => (CLUB_ORDER.includes(id) ? CLUB_ORDER.indexOf(id) : CLUB_ORDER.length)
 
 export default function HomePage() {
   const catalogue = useSizePresets()
   const choices = useSizeChoices()
-  const [allSizes, setAllSizes] = useState(false)
+  const [dialog, setDialog] = useState<'sizes' | 'custom' | null>(null)
   usePageTitle(msg("Home"))
   const recent = useDesignsList({ ordering: '-updated_at', page_size: 8 })
   const starred = useDesignsList({ starred: true, ordering: '-updated_at', page_size: 4 })
@@ -43,14 +44,8 @@ export default function HomePage() {
   const recentItems = recent.data?.pages[0]?.results ?? []
   const starredItems = starred.data?.pages[0]?.results ?? []
   const templateItems = templates.data?.pages[0]?.results ?? []
-  const quickPresets = [...yourSizes(catalogue, choices)].sort((a, b) => {
-    const ai = EDITORIAL_ORDER.indexOf(a.id as (typeof EDITORIAL_ORDER)[number])
-    const bi = EDITORIAL_ORDER.indexOf(b.id as (typeof EDITORIAL_ORDER)[number])
-    if (ai === -1 && bi === -1) return 0
-    if (ai === -1) return 1
-    if (bi === -1) return -1
-    return ai - bi
-  })
+  const quickPresets = [...yourSizes(catalogue, choices)].sort((a, b) => rank(a.id) - rank(b.id))
+  const hasMoreSizes = catalogue.presets.length > quickPresets.length
 
   return (
     <div className={styles.page}>
@@ -59,7 +54,7 @@ export default function HomePage() {
           <h1 id="quick-create" className={homeStyles.heroTitle}>
             {msg("Create a design")}</h1>
           <div className={homeStyles.heroLinks}>
-            <Link to="/create">{msg("Custom size")}</Link>
+            <button type="button" onClick={() => setDialog('custom')}>{msg("Custom size")}</button>
             <Link to="/dashboard/templates">{msg("Start from a template")}</Link>
             <LinkButton to="/dashboard/inspo" variant="secondary" leftIcon={<Lightbulb size={16} aria-hidden="true" />}>{msg("Inspo")}</LinkButton>
           </div>
@@ -68,10 +63,9 @@ export default function HomePage() {
           {quickPresets.map((preset) => {
             const { name, detail } = presetParts(preset)
             const wide = preset.width >= preset.height
-            const editorial = EDITORIAL_SET.has(preset.id)
             return (
               <li key={preset.id}>
-                <Link to={createUrl({ presetId: preset.id })} className={homeStyles.chip} data-editorial={editorial || undefined} onClick={() => noteUsedSize(preset.id)}>
+                <Link to={createUrl({ presetId: preset.id })} className={homeStyles.chip} onClick={() => noteUsedSize(preset.id)}>
                   <span className={homeStyles.shapeBox} aria-hidden="true">
                     <span className={homeStyles.shape} style={{ aspectRatio: `${preset.width} / ${preset.height}`, ...(wide ? { width: '100%' } : { height: '100%' }) }} />
                   </span>
@@ -81,17 +75,19 @@ export default function HomePage() {
               </li>
             )
           })}
-          <li>
-            <button type="button" className={`${homeStyles.chip} ${homeStyles.allSizes}`} onClick={() => setAllSizes(true)}>
-              <span className={homeStyles.shapeBox} aria-hidden="true">
-                <LayoutGrid size={24} />
-              </span>
-              <span className={homeStyles.chipName}>{msg("All sizes")}</span>
-              <span className={homeStyles.chipSize}>{catalogue.presets.length} {msg("sizes")}</span>
-            </button>
-          </li>
+          {hasMoreSizes ? (
+            <li>
+              <button type="button" className={`${homeStyles.chip} ${homeStyles.allSizes}`} onClick={() => setDialog('sizes')}>
+                <span className={homeStyles.shapeBox} aria-hidden="true">
+                  <LayoutGrid size={24} />
+                </span>
+                <span className={homeStyles.chipName}>{msg("All sizes")}</span>
+                <span className={homeStyles.chipSize}>{catalogue.presets.length} {msg("sizes")}</span>
+              </button>
+            </li>
+          ) : null}
         </ul>
-        <LazyCreateDesignDialog open={allSizes} onClose={() => setAllSizes(false)} />
+        <LazyCreateDesignDialog open={dialog !== null} onClose={() => setDialog(null)} initialTab={dialog === 'custom' ? 'custom' : 'sizes'} />
         <img className={homeStyles.bunny} src={bunny} alt="" width={523} height={713} draggable={false} />
       </section>
 

@@ -1,6 +1,8 @@
 import { type RefObject } from 'react'
 import { usePlaybackValue } from '../animation/playback'
 import { timelineSections } from '../animation/sections'
+import { useEditor } from '../context'
+import { stillsOnly } from '../stillsOnly'
 import { loadable } from '../ui/loadable'
 import { useTimelineView } from './timelineVisibility'
 import styles from './TimelineLoader.module.css'
@@ -22,7 +24,9 @@ const Timeline = loadable(
 
 /** The timeline under the workspace (see `Timeline.tsx`), fetched when it is first opened. */
 export function LazyTimelineHost() {
-  return useTimelineView().open ? <Timeline /> : null
+  const editor = useEditor()
+  const { open } = useTimelineView()
+  return open && !stillsOnly(editor) ? <Timeline /> : null
 }
 
 /** Starts downloading the timeline (the button that opens it calls this when it is hovered or focused). */

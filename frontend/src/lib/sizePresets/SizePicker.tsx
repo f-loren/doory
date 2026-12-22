@@ -1,4 +1,5 @@
 import { ChevronDown, ChevronRight, Clock, Ruler, Search, Star } from 'lucide-react'
+import { msg } from '@/i18n/catalog'
 import { type ReactNode, useEffect, useId, useMemo, useState } from 'react'
 import { useMediaQuery } from '@/ui/hooks'
 import { type PresetGroup, type SizePreset } from './catalogue'
@@ -91,7 +92,7 @@ export function SizePicker({ selectedId, onSelect, onConfirm, custom, startWithC
     setCollapsed(collapsed.includes(key) ? collapsed.filter((item) => item !== key) : [...collapsed, key])
   }
 
-  const title = searching ? `Sizes matching “${query.trim()}”` : entry === MINE ? 'Your sizes' : entry === RECENT ? 'Recent' : entry === CUSTOM ? 'Custom size' : (group?.label ?? '')
+  const title = searching ? msg('Sizes matching “{query}”', { query: query.trim() }) : entry === MINE ? msg('Your sizes') : entry === RECENT ? msg('Recent') : entry === CUSTOM ? msg('Custom size') : (group?.label ?? '')
   const showPlatform = searching || entry === MINE || entry === RECENT
   const pinnedIds = mine.map((preset) => preset.id)
   const pin = (preset: SizePreset): void => setFull(!togglePinned(preset.id, pinnedIds))
@@ -100,27 +101,27 @@ export function SizePicker({ selectedId, onSelect, onConfirm, custom, startWithC
     <div className={styles.picker}>
       <label className={styles.search}>
         <Search size={16} aria-hidden="true" />
-        <span className={styles.hidden}>Search sizes</span>
-        <input type="search" value={query} placeholder={`Search ${catalogue.presets.length} sizes: story, A4, 1080…`} onChange={(event) => setQuery(event.target.value)} />
+        <span className={styles.hidden}>{msg('Search sizes')}</span>
+        <input type="search" value={query} placeholder={msg('Search {count} sizes: story, A4, 1080…', { count: catalogue.presets.length })} onChange={(event) => setQuery(event.target.value)} />
       </label>
       <div className={styles.body}>
-        <nav className={styles.rail} aria-label="Size groups">
+        <nav className={styles.rail} aria-label={msg('Size groups')}>
           <button type="button" className={styles.entry} aria-current={!searching && entry === MINE ? 'true' : undefined} onClick={() => open(MINE)}>
             <Star className={styles.groupIcon} size={18} aria-hidden="true" />
-            <span className={styles.entryName}>Your sizes</span>
+            <span className={styles.entryName}>{msg('Your sizes')}</span>
             <span className={styles.count}>{mine.length}</span>
           </button>
           {recent.length > 0 ? (
             <button type="button" className={styles.entry} aria-current={!searching && entry === RECENT ? 'true' : undefined} onClick={() => open(RECENT)}>
               <Clock className={styles.groupIcon} size={18} aria-hidden="true" />
-              <span className={styles.entryName}>Recent</span>
+              <span className={styles.entryName}>{msg('Recent')}</span>
               <span className={styles.count}>{recent.length}</span>
             </button>
           ) : null}
           {custom ? (
             <button type="button" className={styles.entry} aria-current={!searching && entry === CUSTOM ? 'true' : undefined} onClick={() => open(CUSTOM)}>
               <Ruler className={styles.groupIcon} size={18} aria-hidden="true" />
-              <span className={styles.entryName}>Custom size</span>
+              <span className={styles.entryName}>{msg('Custom size')}</span>
             </button>
           ) : null}
           {sections.map((section) => {
@@ -131,7 +132,7 @@ export function SizePicker({ selectedId, onSelect, onConfirm, custom, startWithC
               <div key={section.key} className={styles.section}>
                 <button type="button" className={styles.sectionTitle} aria-expanded={!closed} onClick={() => fold(section.key)}>
                   {closed ? <ChevronRight size={14} aria-hidden="true" /> : <ChevronDown size={14} aria-hidden="true" />}
-                  <span>{section.label}</span>
+                  <span>{msg(section.label)}</span>
                   {closed ? <span className={styles.count}>{section.entries.length}</span> : null}
                 </button>
                 {entries.map(({ group: item, count }) => (
@@ -149,14 +150,14 @@ export function SizePicker({ selectedId, onSelect, onConfirm, custom, startWithC
             </h3>
             {entry === CUSTOM && !searching ? null : (
               <>
-                <Segmented<ShapeFilter> label="Shape" value={shape} onChange={setShape} options={SHAPES} />
-                {mixed ? <Segmented<KindFilter> label="Posts or ads" value={kind} onChange={setKind} options={KINDS} /> : null}
+                <Segmented<ShapeFilter> label={msg('Shape')} value={shape} onChange={setShape} options={SHAPES} />
+                {mixed ? <Segmented<KindFilter> label={msg('Posts or ads')} value={kind} onChange={setKind} options={KINDS} /> : null}
               </>
             )}
           </div>
           {full ? (
             <p className={styles.notice} role="status">
-              Your sizes hold up to {MAX_PINNED}. Remove one to add another.
+              {msg('Your sizes hold up to {count}. Remove one to add another.', { count: MAX_PINNED })}
             </p>
           ) : null}
           <div className={styles.scroll} onKeyDown={moveBetweenCards}>
@@ -165,17 +166,17 @@ export function SizePicker({ selectedId, onSelect, onConfirm, custom, startWithC
             ) : shown.length === 0 ? (
               <p className={styles.empty}>
                 {searching
-                  ? 'No size matches. Try another word, or enter a custom size.'
+                  ? msg('No size matches. Try another word, or enter a custom size.')
                   : entry === MINE && mine.length === 0
-                    ? 'No sizes here yet. To keep a size here, choose the star in the corner of its card.'
-                    : 'No size of this shape here.'}
+                    ? msg('No sizes here yet. To keep a size here, choose the star in the corner of its card.')
+                    : msg('No size of this shape here.')}
               </p>
             ) : (
               shown.map((block) => (
                 <div key={block.key} className={styles.block}>
                   {block.title ? (
                     <h4 className={styles.blockTitle}>
-                      {block.title} <span className={styles.count}>{block.presets.length}</span>
+                      {msg(block.title)} <span className={styles.count}>{block.presets.length}</span>
                     </h4>
                   ) : null}
                   <ul className={styles.grid}>
@@ -268,11 +269,11 @@ function PresetCard({ preset, chosen, pinned, showPlatform, onSelect, onConfirm,
         <span className={styles.cardMeta}>
           {presetSizeText(preset)}
           {ratio ? <span className={styles.pill}>{ratio}</span> : null}
-          {isAd(preset) ? <span className={`${styles.pill} ${styles.ad}`}>Ad</span> : null}
+          {isAd(preset) ? <span className={`${styles.pill} ${styles.ad}`}>{msg('Ad')}</span> : null}
         </span>
         {showPlatform && where ? <span className={styles.where}>{where.label}</span> : null}
       </button>
-      <button type="button" className={styles.star} aria-pressed={pinned} aria-label={pinned ? 'Remove from your sizes' : 'Add to your sizes'} title={pinned ? 'Remove from your sizes' : 'Add to your sizes'} onClick={() => onPin(preset)}>
+      <button type="button" className={styles.star} aria-pressed={pinned} aria-label={msg(pinned ? 'Remove from your sizes' : 'Add to your sizes')} title={msg(pinned ? 'Remove from your sizes' : 'Add to your sizes')} onClick={() => onPin(preset)}>
         <Star size={15} aria-hidden="true" fill={pinned ? 'currentColor' : 'none'} />
       </button>
     </div>
@@ -284,7 +285,7 @@ function Segmented<T extends string>({ label, value, onChange, options }: { labe
     <div className={styles.segmented} role="group" aria-label={label}>
       {options.map(([id, text]) => (
         <button key={id} type="button" aria-pressed={value === id} onClick={() => onChange(id)}>
-          {text}
+          {msg(text)}
         </button>
       ))}
     </div>

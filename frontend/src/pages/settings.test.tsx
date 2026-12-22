@@ -233,11 +233,23 @@ describe('dashboard home and navigation', () => {
   })
 
   it('the create menu offers presets and the full size picker', async () => {
-    renderApp('/dashboard', { user: makeUser() })
+    renderApp('/dashboard/designs', { user: makeUser() })
     await userEvent.click(await screen.findByRole('button', { name: 'Create a design' }))
     const menu = await screen.findByRole('menu', { name: 'Create a design' })
     expect(within(menu).getByRole('menuitem', { name: 'Presentation (16:9)' })).toBeInTheDocument()
     await userEvent.click(within(menu).getByRole('menuitem', { name: 'All sizes…' }))
+    expect(await screen.findByRole('dialog', { name: 'Create a design' })).toBeInTheDocument()
+  })
+
+  it('home lists the club’s sizes first and has no second create button', async () => {
+    renderApp('/dashboard', { user: makeUser() })
+    await screen.findByRole('searchbox', { name: 'Search your designs' })
+    const sizes = (await screen.findAllByRole('link')).map((a) => a.getAttribute('href')).filter((href) => href?.includes('preset='))
+    const first = sizes.findIndex((href) => href?.includes('instagram-post'))
+    expect(first).toBeGreaterThanOrEqual(0)
+    expect(first).toBeLessThan(sizes.findIndex((href) => href?.includes('presentation')))
+    expect(screen.queryByRole('button', { name: 'Create a design' })).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Custom size' }))
     expect(await screen.findByRole('dialog', { name: 'Create a design' })).toBeInTheDocument()
   })
 

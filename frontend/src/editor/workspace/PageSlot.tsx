@@ -6,6 +6,7 @@ import { useEditor, useEditorState } from '../context'
 import { gradientCss } from '../engine/objects/fills'
 import { backgroundToFill } from '../engine/objects/background'
 import { DurationChip } from '../presenter/DurationChip'
+import { stillsOnly } from '../stillsOnly'
 import { t } from '../strings'
 import { IconButton } from '../ui/Button'
 import { Skeleton } from '../ui/Skeleton'
@@ -107,7 +108,7 @@ export const PageSlot = memo(function PageSlot({ page, index, total, width, heig
             </button>
           )}
           <PageSizeChip pageId={page.id} number={index + 1} />
-          <DurationChip pageId={page.id} className={styles.time} />
+          {stillsOnly(editor) ? null : <DurationChip pageId={page.id} className={styles.time} />}
         </div>
         {readOnly ? null : (
           <div className={styles.actions}>
@@ -117,13 +118,13 @@ export const PageSlot = memo(function PageSlot({ page, index, total, width, heig
             <IconButton label={t.workspace.moveDown} size="sm" disabled={index === total - 1} onClick={() => editor.pages.moveBy(page.id, 1)}>
               <ArrowDown size={16} />
             </IconButton>
-            <IconButton label={t.workspace.duplicatePage} size="sm" onClick={() => editor.pages.duplicate(page.id)}>
+            <IconButton label={t.workspace.duplicatePage} size="sm" className={styles.roomy} onClick={() => editor.pages.duplicate(page.id)}>
               <Copy size={16} />
             </IconButton>
-            <IconButton label={t.workspace.deletePage} size="sm" disabled={total <= 1} onClick={() => editor.pages.remove(page.id)}>
+            <IconButton label={t.workspace.deletePage} size="sm" className={styles.roomy} disabled={total <= 1} onClick={() => editor.pages.remove(page.id)}>
               <Trash2 size={16} />
             </IconButton>
-            <IconButton label={t.workspace.addPageHere} size="sm" onClick={() => editor.pages.add(index + 1)}>
+            <IconButton label={t.workspace.addPageHere} size="sm" className={styles.roomy} onClick={() => editor.pages.add(index + 1)}>
               <Plus size={16} />
             </IconButton>
           </div>

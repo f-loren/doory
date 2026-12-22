@@ -35,7 +35,7 @@ export function FormatPicker({ pictures, others, value, onChange, sizes, approxi
           {pictures.map((f) => {
             const bytes = sizes[f.id as RasterFormat]
             const dim = transparent && f.id === 'jpg'
-            const note = f.id === smallest ? t.dialog.downloadSmallest : (t.dialog.downloadFormatNotes[f.id] ?? '')
+            const note = f.id === smallest ? t.dialog.downloadSmallest : ((t.dialog.downloadFormatNotes as Record<string, string>)[f.id] ?? '')
             return (
               <label key={f.id} className={`${styles.formatCard} ${f.id === value ? styles.on : ''} ${dim ? styles.dim : ''}`} title={dim ? t.dialog.downloadNoAlpha : undefined}>
                 <input type="radio" name="export-format" checked={f.id === value} onChange={() => onChange(f.id)} />

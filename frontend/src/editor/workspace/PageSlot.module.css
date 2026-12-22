@@ -126,6 +126,15 @@
     opacity: 1;
   }
 }
+@media (max-width: 640px) {
+  /* The row under the page has these for the page in view; here they would run under the canvas size button, which the arrows stay clear of. */
+  .roomy {
+    display: none;
+  }
+  .actions {
+    margin-right: 44px;
+  }
+}
 
 /* A page without a time shows its clock only where the page's other controls show. */
 .time[data-unset] {
