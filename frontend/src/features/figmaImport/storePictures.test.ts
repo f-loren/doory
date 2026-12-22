@@ -1,7 +1,7 @@
-import { AssetManager } from '@/editor/engine/assets'
+import { AssetManager, UploadError } from '@/editor/engine/assets'
 import { ApiError } from '@/lib/api'
 import { createBlankDocument } from '@/lib/document'
-import { storePictures } from './storePictures'
+import { storePictures, storingProblem } from './storePictures'
 
 const slowDown = () => new ApiError({ status: 429, code: 'throttled', message: 'Slow down.', retryAfter: 60 })
 const pictures = (count: number) => {
@@ -34,5 +34,10 @@ describe('storePictures', () => {
     })
     await expect(storePictures(new AssetManager({ uploadAsset, resolveSrc: async (src) => src }), pictures(1))).rejects.toThrow('No space left.')
     expect(uploadAsset).toHaveBeenCalledTimes(1)
+  })
+
+  it('tells a picture that is too large from the other problems', () => {
+    expect(storingProblem(new UploadError('…'))).toContain('larger than 25 MB')
+    expect(storingProblem(new ApiError({ status: 413, code: 'quota_exceeded', message: 'No space left.' }))).toBe('No space left.')
   })
 })

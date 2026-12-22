@@ -50,6 +50,8 @@ const ASCENT = LINE_BOX * (1 - 0.222)
 interface Made {
   object: FabricObject
   kind: PartKind
+  /** The element of the file it comes from. */
+  el: Element
 }
 
 /** Changes `object`, then puts its centre, scale and rotation back to `matrix`. */
@@ -130,13 +132,19 @@ function joinWrapped(lines: readonly Line[]): string {
 const spread = (values: readonly number[]): number => Math.max(...values) - Math.min(...values)
 const mean = (values: readonly number[]): number => values.reduce((sum, v) => sum + v, 0) / values.length
 
+/** One colour in the place of a gradient or a photo: text in Doory only takes plain ones. */
+function flatColor(paint: unknown): string | null {
+  // shortcut: a gradient gives the first colour that shows, until text in Doory can have gradients that follow its box.
+  if (isGradient(paint)) return sortStops(paint.colorStops).map((stop) => colorOf(stop.color)?.hex).find(Boolean) ?? null
+  return typeof paint === 'string' && paint.startsWith('url(') ? '#000000' : colorOf(paint)?.hex ?? null
+}
+
 /** The text boxes of a `<text>`: one, or one per paragraph when they stand apart. `unit` is the matrix of its own coordinates on the page. */
 function makeTexts(el: Element, style: FabricText, unit: TMat2D, pageWidth: number, category: Parameters<typeof fontStack>[1]): Textbox[] {
   const size = style.fontSize
   const lines = readLines(el, size).filter((line) => line.text.trim())
-  const outline = style.strokeWidth > 0 ? colorOf(style.stroke) : null
-  // shortcut: a gradient text takes the first colour, until text in Doory can have gradients that follow its box.
-  const fill = isGradient(style.fill) ? colorOf(sortStops(style.fill.colorStops)[0]?.color)?.hex : String(style.fill).startsWith('url(') ? '#000000' : colorOf(style.fill)?.hex
+  const outline = style.strokeWidth > 0 ? flatColor(style.stroke) : null
+  const fill = flatColor(style.fill)
   if (lines.length === 0 || !(fill || outline)) return []
   const { blocks, step } = splitBlocks(lines)
   const newBox = (text: string): Textbox => new Textbox(text, {
@@ -189,7 +197,7 @@ function makeTexts(el: Element, style: FabricText, unit: TMat2D, pageWidth: numb
       box.set({ fontSize: size * box.scaleX, width: box.width * box.scaleX, scaleX: 1, scaleY: 1 })
       box.initDimensions()
     }
-    if (outline) applyEffects(box, { outline: { color: outline.hex, width: style.strokeWidth } })
+    if (outline) applyEffects(box, { outline: { color: outline, width: style.strokeWidth } })
     return box
   })
 }
@@ -428,6 +436,9 @@ async function makeShape(object: FabricObject, clip?: FabricObject): Promise<Fab
   return object
 }
 
+/** Whether only the border of a shape is painted. */
+const isLine = (object: FabricObject): boolean => !(object instanceof FabricImage) && object.fill === 'transparent'
+
 /** Whether a shadow would show through the shape that casts it: in Figma it never does. */
 function isGlass(object: FabricObject): boolean {
   if (object instanceof FabricImage) return false
@@ -455,9 +466,13 @@ function withEffect(object: FabricObject, effect: { shadow?: ShadowSpec; shapeBl
   } else applyEffects(object, effects)
 }
 
-const touches = (a: FabricObject, b: FabricObject): boolean => {
-  const [p, q] = [a.getBoundingRect(), b.getBoundingRect()]
-  return p.left < q.left + q.width && q.left < p.left + p.width && p.top < q.top + q.height && q.top < p.top + p.height
+/** A shape that can go in an element with others: they have no effects of their own there. */
+const isBareShape = ({ object, kind }: Made): boolean => kind === 'shape' && !asDory(object).effects
+
+/** Whether any two of the parts lie over each other, by the boxes around them. */
+function overlapping(group: readonly Made[]): boolean {
+  const boxes = group.map(({ object }) => object.getBoundingRect())
+  return boxes.some((p, i) => boxes.slice(0, i).some((q) => p.left < q.left + q.width && q.left < p.left + p.width && p.top < q.top + q.height && q.top < p.top + p.height))
 }
 
 const contains = (outer: FabricObject, inner: FabricObject): boolean => {
@@ -465,22 +480,56 @@ const contains = (outer: FabricObject, inner: FabricObject): boolean => {
   return a.left <= b.left + 1 && a.top <= b.top + 1 && a.left + a.width >= b.left + b.width - 1 && a.top + a.height >= b.top + b.height - 1
 }
 
-/** Long runs of shapes become one element each; an element keeps its colours changeable. */
+/** Many shapes as one element, whose colours can still be changed. */
+function joinShapes(shapes: readonly Made[]): FabricObject {
+  const object = util.groupSVGElements(shapes.map((shape) => shape.object))
+  captureOriginalColors(object)
+  asDory(object).elementId = 'upload:svg'
+  return object
+}
+
+/** What a `<g>` does to everything in it at once. */
+const TOGETHER = '[data-shadow], g[opacity], g[mix-blend-mode]'
+
+const opacityOf = (el: Element): number => {
+  const value = Number.parseFloat(el.getAttribute('opacity') ?? '')
+  return Number.isFinite(value) ? value : 1
+}
+
+function blendOf(el: Element): GlobalCompositeOperation {
+  const blend = el.closest('[mix-blend-mode]')?.getAttribute('mix-blend-mode')
+  return !blend || blend === 'normal' || blend === 'pass-through' ? 'source-over' : (blend === 'plus-lighter' ? 'lighter' : blend) as GlobalCompositeOperation
+}
+
+/** Makes one element of the parts of `el`, which then fades, blends and casts its shadow as a whole. */
+function joinGroup(group: readonly Made[], el: Element): Made {
+  let whole = 1
+  for (let at: Element | null = el; at; at = at.parentElement) whole *= opacityOf(at)
+  for (const { object, el: own } of group) {
+    object.set({ opacity: object.opacity / whole })
+    // The nearest blend mode is that of the group or of one around it.
+    if (own.closest('[mix-blend-mode]')?.contains(el)) object.globalCompositeOperation = 'source-over'
+  }
+  const object = joinShapes(group)
+  object.set({ opacity: whole })
+  object.globalCompositeOperation = blendOf(el)
+  asDory(object).id = newId()
+  if (el.id) asDory(object).name = shortName(el.id)
+  return { object, kind: 'shape', el }
+}
+
+/** Long runs of shapes become one element each. */
 function groupRuns(made: readonly Made[]): Made[] {
   const out: Made[] = []
   let run: Made[] = []
   const flush = (): void => {
-    if (run.length > MAX_LOOSE_SHAPES) {
-      const object = util.groupSVGElements(run.map((m) => m.object))
-      captureOriginalColors(object)
-      asDory(object).elementId = 'upload:svg'
-      out.push({ object, kind: 'shape' })
-    } else out.push(...run)
+    if (run.length > MAX_LOOSE_SHAPES) out.push({ ...run[0], object: joinShapes(run) })
+    else out.push(...run)
     run = []
   }
   for (const item of made) {
     // A blend mode counts on the page only when the shape is there by itself.
-    if (item.kind === 'shape' && !asDory(item.object).effects && item.object.globalCompositeOperation === 'source-over') run.push(item)
+    if (isBareShape(item) && item.object.globalCompositeOperation === 'source-over' && !asDory(item.object).elementId) run.push(item)
     else {
       flush()
       out.push(item)
@@ -503,8 +552,8 @@ export async function importSvg(text: string, fonts: FontManager): Promise<Impor
   const clips = readClips(parsed)
   let { lostEffects } = source
   let made: Made[] = []
-  const casts = new Map<string, Made[]>()
-  const faded = new Map<Element, FabricObject[]>()
+  /** The parts of every element that does something to all of them at once. */
+  const together = new Map<Element, Made[]>()
   let unit: TMat2D = [1, 0, 0, 1, 0, 0]
   for (const { object, el, n } of parsed) {
     if (el.closest('[data-clip-shape]')) continue
@@ -529,7 +578,7 @@ export async function importSvg(text: string, fonts: FontManager): Promise<Impor
       parts = makeTexts(el, style, unit, pageWidth, (await fonts.lookup(primaryFamily(style.fontFamily)))?.category)
       kind = 'text'
       // A text box is a little larger than its letters.
-      if (isGradient(style.fill) || parts.some((part) => part && cutting(el, clips, part, frame, style.fontSize * 0.3).length > 0)) lostEffects = true
+      if ([style.fill, style.stroke].some((paint) => isGradient(paint) || String(paint).startsWith('url(')) || parts.some((part) => part && cutting(el, clips, part, frame, style.fontSize * 0.3).length > 0)) lostEffects = true
     } else {
       const { x, y } = object.getObjectScaling()
       const blur = source.blurs.get(n)
@@ -545,41 +594,59 @@ export async function importSvg(text: string, fonts: FontManager): Promise<Impor
       const d = asDory(part)
       d.id = newId()
       if (el.id && !d.name && kind !== 'text') d.name = shortName(el.id)
-      const blend = el.closest('[mix-blend-mode]')?.getAttribute('mix-blend-mode')
-      if (blend && blend !== 'normal' && blend !== 'pass-through') part.globalCompositeOperation = (blend === 'plus-lighter' ? 'lighter' : blend) as GlobalCompositeOperation
+      part.globalCompositeOperation = blendOf(el)
       const blur = source.blurs.get(n)
       if (blur && kind === 'shape') withEffect(part, { shapeBlur: blur.size })
-      const item = { object: part, kind }
-      const caster = el.closest('[data-shadow]')?.getAttribute('data-shadow')
-      if (caster) casts.set(caster, [...(casts.get(caster) ?? []), item])
+      const item: Made = { object: part, kind, el }
+      for (let at = el.closest(TOGETHER); at; at = at.parentElement?.closest(TOGETHER) ?? null) {
+        const group = together.get(at)
+        if (group) group.push(item)
+        else together.set(at, [item])
+      }
       made.push(item)
-      // Faded one by one, the parts of a see-through group show through each other.
-      const group = lostEffects ? null : el.closest('g[opacity]')
-      if (!group || Number(group.getAttribute('opacity')) >= 1) continue
-      const others = faded.get(group) ?? []
-      if (others.some((other) => touches(other, part))) lostEffects = true
-      faded.set(group, [...others, part])
     }
   }
-  for (const [n, group] of casts) {
-    const shadow = source.shadows.get(n)
-    if (!shadow) continue
+
+  const gone = new Set<Made>()
+  const replace = (group: readonly Made[], by: Omit<Made, 'el'>): Made[] => {
+    group.slice(1).forEach((item) => gone.add(item))
+    return [Object.assign(group[0], by)]
+  }
+  // From the inside out: what became one element is one part of the group around it.
+  for (const [el, all] of [...together].sort(([a], [b]) => Number(b.getAttribute('data-n')) - Number(a.getAttribute('data-n')))) {
+    let group = all.filter((item) => !gone.has(item))
+    const shadow = source.shadows.get(el.getAttribute('data-shadow') ?? '')
+    const crossed = group.length > 1 && overlapping(group)
+    if (crossed && (opacityOf(el) < 1 || (el.hasAttribute('mix-blend-mode') && blendOf(el) !== 'source-over'))) {
+      if (group.every(isBareShape)) group = replace(group, joinGroup(group, el))
+      else lostEffects = true
+    }
+    if (!shadow || !group[0]) continue
     // The shadow of a card is cast by the card, not by each thing on it.
-    const casting = group.every(({ object }) => contains(group[0].object, object)) ? group.slice(0, 1) : group
-    if (!casting.some(({ object }) => isGlass(object))) {
-      for (const { object } of casting) withEffect(object, { shadow })
+    const holdsAll = ({ object }: Made, others: readonly Made[]): boolean => !isLine(object) && others.every((other) => contains(object, other.object))
+    let casting = holdsAll(group[0], group) ? group.slice(0, 1) : group
+    if (casting.some(({ object }) => isGlass(object))) {
+      const picture = group.every(({ kind }) => kind === 'shape') ? await drawPicture(source, el.getAttribute('data-shadow') ?? '') : null
+      if (!picture) lostEffects = true
+      else {
+        asDory(picture).id = newId()
+        picture.globalCompositeOperation = blendOf(el)
+        replace(group, { object: picture, kind: 'effect' })
+      }
       continue
     }
-    const picture = group.every(({ kind }) => kind === 'shape') ? await drawPicture(source, n) : null
-    if (!picture) {
-      lostEffects = true
-      continue
+    if (crossed && casting.length > 1) {
+      if (group.every(isBareShape)) casting = replace(group, joinGroup(group, el))
+      else {
+        lostEffects = true
+        // A border around a photo would cast its shadow on the photo.
+        casting = group.filter((item) => !isLine(item.object) || !group.some((other) => other !== item && contains(item.object, other.object)))
+        if (casting[0] && holdsAll(casting[0], casting)) casting = casting.slice(0, 1)
+      }
     }
-    asDory(picture).id = newId()
-    picture.globalCompositeOperation = group[0].object.globalCompositeOperation
-    Object.assign(group[0], { object: picture, kind: 'effect' })
-    made = made.filter((item) => item === group[0] || !group.includes(item))
+    for (const { object } of casting) withEffect(object, { shadow })
   }
+  made = made.filter((item) => !gone.has(item))
 
   let background: PageBackground = { type: 'solid', color: '#ffffff' }
   const color = made[0]?.kind === 'shape' ? backgroundColor(made[0].object, source) : null

@@ -1,4 +1,6 @@
-import type { AssetManager } from '@/editor/engine/assets'
+import { type AssetManager, MAX_UPLOAD_BYTES, UploadError } from '@/editor/engine/assets'
+import { errorMessage } from '@/features/dashboard/errorMessage'
+import { msg } from '@/i18n/catalog'
 import { isApiError } from '@/lib/api'
 import type { DoryDocument } from '@/types/document'
 
@@ -19,4 +21,10 @@ export async function storePictures(assets: AssetManager, document: DoryDocument
       await wait(error.retryAfter ?? WAIT_SECONDS)
     }
   }
+}
+
+/** Why the pictures or the pages could not be stored, in words. */
+export function storingProblem(error: unknown): string {
+  // Of what a picture is checked for before it goes up, only its size can still be wrong here.
+  return error instanceof UploadError ? msg('One of the pictures is larger than {limit} MB. Make it smaller in Figma, export again and choose the new file.', { limit: MAX_UPLOAD_BYTES / 1024 ** 2 }) : errorMessage(error)
 }

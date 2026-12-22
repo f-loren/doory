@@ -2795,5 +2795,6 @@
   "app.Add as new pages": "Als neue Seiten hinzufügen",
   "app.Some Figma effects don’t exist in Doory: they were left out or made simpler.": "Einige Figma-Effekte gibt es in Doory nicht: Sie wurden weggelassen oder vereinfacht.",
   "app.Some pictures or texts were left out: they aren’t inside the file, or Doory can’t read them.": "Einige Bilder oder Texte fehlen: Sie sind nicht in der Datei enthalten, oder Doory kann sie nicht lesen.",
-  "app.There are many pictures: storing them can take a few minutes.": "Es sind viele Bilder: Das Speichern kann einige Minuten dauern."
+  "app.There are many pictures: storing them can take a few minutes.": "Es sind viele Bilder: Das Speichern kann einige Minuten dauern.",
+  "app.One of the pictures is larger than {limit} MB. Make it smaller in Figma, export again and choose the new file.": "Eines der Bilder ist größer als {limit} MB. Verkleinere es in Figma, exportiere noch einmal und wähle die neue Datei."
 }

@@ -2795,5 +2795,6 @@
   "app.Add as new pages": "添加为新页面",
   "app.Some Figma effects don’t exist in Doory: they were left out or made simpler.": "部分 Figma 效果在 Doory 中不存在：已省略或简化。",
   "app.Some pictures or texts were left out: they aren’t inside the file, or Doory can’t read them.": "部分图片或文字未导入：它们不在文件中，或 Doory 无法读取。",
-  "app.There are many pictures: storing them can take a few minutes.": "图片较多：保存可能需要几分钟。"
+  "app.There are many pictures: storing them can take a few minutes.": "图片较多：保存可能需要几分钟。",
+  "app.One of the pictures is larger than {limit} MB. Make it smaller in Figma, export again and choose the new file.": "有一张图片超过 {limit} MB。请在 Figma 中缩小它，重新导出并选择新文件。"
 }

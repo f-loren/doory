@@ -3,13 +3,12 @@ import { useNavigate } from 'react-router-dom'
 import { AssetManager } from '@/editor/engine/assets'
 import { FontManager } from '@/editor/engine/fonts'
 import { UserFonts } from '@/editor/fonts/userFonts'
-import { errorMessage } from '@/features/dashboard/errorMessage'
 import { assetToRef, createUserFontsService } from '@/features/editor/adapters/services'
 import { msg } from '@/i18n/catalog'
 import { assetsApi, designsApi, fontsApi } from '@/lib/api'
 import type { DoryDocument } from '@/types/document'
 import { FigmaImportDialog } from './FigmaImportDialog'
-import { storePictures } from './storePictures'
+import { storePictures, storingProblem } from './storePictures'
 
 /** What the window needs outside the editor, where there is no editor to lend its fonts and uploads. */
 function createTools() {
@@ -34,7 +33,7 @@ export function NewDesignFromFigma({ onClose }: { onClose(): void }) {
       navigate(`/design/${design.id}`)
       return null
     } catch (error) {
-      return errorMessage(error)
+      return storingProblem(error)
     }
   }
 

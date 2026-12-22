@@ -1,6 +1,5 @@
-import { errorMessage } from '@/features/dashboard/errorMessage'
 import { FigmaImportDialog as ImportWindow } from '@/features/figmaImport/FigmaImportDialog'
-import { storePictures } from '@/features/figmaImport/storePictures'
+import { storePictures, storingProblem } from '@/features/figmaImport/storePictures'
 import { msg } from '@/i18n/catalog'
 import { type DoryDocument, MAX_PAGES } from '@/types/document'
 import { useEditor } from '../context'
@@ -26,7 +25,7 @@ export function FigmaImportDialog() {
       editor.toast(t.templates.applied(title), 'success', { label: t.templates.undo, run: () => void editor.undo() })
       return null
     } catch (error) {
-      return errorMessage(error)
+      return storingProblem(error)
     }
   }
 

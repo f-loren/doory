@@ -140,6 +140,17 @@ describe('photos', () => {
     expect(centre(o)).toEqual([140, 130])
   })
 
+  it('keeps the border of a photo that two frames cut, whichever of the two has to be drawn', async () => {
+    const { pictures, photos, original } = readSvg(svg('<rect x="40" y="40" width="80" height="60" fill="url(#pattern0)" stroke="#111111" stroke-width="16" opacity="0.5" style="stroke:#111111"/>', pattern('scale(0.025 0.0333333)')))
+    expect(pictures.size).toBe(0)
+    const [photo] = photos.keys()
+    const drawn = [...original.querySelectorAll('g[opacity] > rect')].map((el) => [el.getAttribute('data-n') === photo, el.getAttribute('fill'), el.getAttribute('stroke'), el.getAttribute('style')])
+    expect(drawn).toEqual([[true, 'url(#pattern0)', null, null], [false, 'none', '#111111', null]])
+    const frames = '<clipPath id="a"><rect x="20" y="20" width="80" height="100"/></clipPath><clipPath id="b"><rect x="50" y="20" width="100" height="100"/></clipPath>'
+    const got = await load(svg('<g clip-path="url(#a)"><g clip-path="url(#b)"><rect x="40" y="40" width="80" height="60" fill="url(#pattern0)" stroke="#111111" stroke-width="16"/></g></g>', pattern('scale(0.025 0.0333333)') + frames))
+    expect(got.parts.map((part) => part.kind)).toEqual(['photo', 'effect'])
+  })
+
   it('looks past the frames that cut nothing to the one that does', async () => {
     const frames = '<clipPath id="card"><rect x="120" y="110" width="40" height="40" rx="10" fill="white"/></clipPath><clipPath id="wide"><rect x="50" y="50" width="200" height="200" fill="white"/></clipPath>'
     const inside = (body: string): string => svg(`<g clip-path="url(#card)"><g clip-path="url(#wide)">${body}</g></g>`, `${pattern('scale(0.025 0.0333333)')}${frames}`)
@@ -226,10 +237,29 @@ describe('shapes and effects', () => {
     expect(got.map((o) => [o.type, o.globalCompositeOperation])).toEqual([['rect', 'multiply'], ['group', 'source-over']])
   })
 
-  it('says when the parts of a see-through group show through each other', async () => {
-    const group = (x: number): string => svg(`<g opacity="0.5"><rect x="10" y="10" width="50" height="50" fill="red"/><rect x="${x}" y="10" width="50" height="50" fill="blue"/></g>`)
-    expect((await load(group(40))).lostEffects).toBe(true)
-    expect((await load(group(60))).lostEffects).toBe(false)
+  it('makes one element of a group that fades, blends or casts a shadow as a whole, when its shapes cross', async () => {
+    const group = (attributes: string, x: number, more = ''): string =>
+      svg(`<g opacity="0.8"><g ${attributes}><rect x="10" y="10" width="50" height="50" fill="red" opacity="0.5"/><rect x="${x}" y="10" width="50" height="50" fill="blue"/>${more}</g></g>`, shadowFilter())
+    const faded = await load(group('id="marchio" opacity="0.5"', 40))
+    expect(faded.page.objects).toMatchObject([{ type: 'group', name: 'marchio', opacity: 0.4, elementId: 'upload:svg' }])
+    expect((faded.page.objects[0].objects as DocObject[]).map((o) => o.opacity)).toEqual([0.5, 1])
+    expect(faded.lostEffects).toBe(false)
+    expect(await objectsOf(group('opacity="0.5"', 60))).toMatchObject([{ type: 'rect', opacity: 0.2 }, { type: 'rect', opacity: 0.4 }])
+    expect(await objectsOf(group('style="mix-blend-mode:multiply"', 40))).toMatchObject([{ globalCompositeOperation: 'multiply', objects: [{ globalCompositeOperation: 'source-over' }, { globalCompositeOperation: 'source-over' }] }])
+    expect(await objectsOf(group('filter="url(#f0)"', 40))).toMatchObject([{ type: 'group', effects: { shadow: { blur: 6 } } }])
+    const written = await load(group('opacity="0.5"', 40, '<text font-size="20" fill="black"><tspan x="20" y="50">Con</tspan></text>'))
+    expect([written.parts.length, written.lostEffects]).toEqual([3, true])
+  })
+
+  it('casts the shadow of a photo from the photo, not from the border on it', async () => {
+    const got = await load(svg('<g filter="url(#f0)"><rect x="100" y="100" width="80" height="60" fill="url(#pattern0)"/><rect x="95" y="95" width="90" height="70" stroke="white" stroke-width="10"/></g>', pattern('scale(0.025 0.0333333)') + shadowFilter()))
+    expect(got.page.objects.map((o) => [o.type, Boolean((o.effects as { shadow?: unknown } | undefined)?.shadow)])).toEqual([['image', true], ['rect', false]])
+    expect(got.lostEffects).toBe(true)
+  })
+
+  it('draws a line with an arrow at its end', async () => {
+    const arrow = '<marker id="a" markerWidth="10" markerHeight="10" refX="5" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="red"/></marker>'
+    expect((await load(svg('<g marker-end="url(#a)"><path d="M40 60H300" stroke="red" stroke-width="4"/></g>', arrow))).parts.map((part) => part.kind)).toEqual(['effect'])
   })
 
   it('makes one element of a drawing with many shapes', async () => {
@@ -248,6 +278,22 @@ describe('shapes and effects', () => {
 })
 
 describe('files of other programs', () => {
+  it('keeps the plain colour next to one only some browsers know', async () => {
+    const wide = (hex: string): string => `fill="${hex}" style="fill:${hex};fill:color(display-p3 0.9 0.2 0.1);fill-opacity:1;"`
+    const got = await load(svg(`<rect width="50" height="50" ${wide('#C2410C')}/><text font-size="20" ${wide('#2E6BFF')}><tspan x="20" y="90">Ciao</tspan></text><rect x="60" width="50" height="50" fill="var(--fill-0, #FFD400)"/><g fill="#00FF00"><circle cx="200" cy="200" r="20" fill="colore"/></g>`))
+    expect(got.page.objects.map((o) => o.fill)).toEqual(['#c2410c', '#2e6bff', '#ffd400', '#00ff00'])
+  })
+
+  it('says when a text loses its gradient, its second colour or its curve', async () => {
+    const gradient = '<linearGradient id="g"><stop stop-color="#FF0000"/><stop offset="1" stop-color="#0000FF"/></linearGradient>'
+    const text = (attributes: string, body = '<tspan x="20" y="60">Ciao</tspan>'): string => svg(`<text font-size="40" ${attributes}>${body}</text>`, gradient + pattern('scale(0.025 0.0333333)'))
+    const outlined = await load(text('stroke="url(#g)" stroke-width="3"'))
+    expect(outlined).toMatchObject({ lostEffects: true, page: { objects: [{ fill: 'transparent', effects: { outline: { color: '#ff0000', width: 3 } } }] } })
+    expect(await load(text('fill="url(#pattern0)"'))).toMatchObject({ lostEffects: true, page: { objects: [{ fill: '#000000' }] } })
+    expect((await load(text('', '<tspan x="20" y="60" fill="red">Ci</tspan><tspan fill="blue">ao</tspan>'))).lostEffects).toBe(true)
+    expect((await load(text('', '<tspan x="20" y="60" fill="red">Ci</tspan><tspan fill="red">ao</tspan>'))).lostEffects).toBe(false)
+  })
+
   it('reads a clip made of a copy, and keeps the proportions of the drawing', async () => {
     const got = await load('<svg xmlns="http://www.w3.org/2000/svg" width="200" viewBox="0 0 100 50"><defs><circle id="s" cx="20" cy="20" r="10"/></defs><clipPath id="c"><use href="#s" x="5"/></clipPath><g clip-path="url(#c)"><rect width="60" height="50" fill="#ff0000"/></g></svg>')
     expect([got.width, got.height]).toEqual([200, 100])
@@ -281,10 +327,20 @@ describe('files that are not safe or not readable', () => {
 
   it('gives up on a style sheet, and ignores attributes, made to hang the browser', async () => {
     const file = (style: string, body: string): string => `<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><style>${style}</style>${body}</svg>`
-    expect(await problem(file(`*{fill:${'b'.repeat(20_000)}}`, '<g/>'.repeat(1000)))).toBe('too_complex')
+    expect(await problem(file(`*{${`stroke-dasharray:${'b'.repeat(900)};`.repeat(20)}}`, '<g/>'.repeat(1000)))).toBe('too_complex')
     expect(await problem(file('g{fill:red}'.repeat(3000), '<g/>'.repeat(7000)))).toBe('too_complex')
     expect(await problem(file('/*'.repeat(100_000), `<rect width="5" height="5" fill="red" transform="${'a'.repeat(200_000)}"/>`))).toBe('none')
   }, 30_000)
+
+  it('stops masks inside masks, endless texts and attributes full of spaces', async () => {
+    const masks = (levels: number): string => Array.from({ length: levels }, (_, i) => `<mask id="m${i}">${`<rect width="9" height="9" fill="#eee" ${i ? `mask="url(#m${i - 1})"` : ''}/>`.repeat(10)}</mask>`).join('')
+    expect(await problem(svg('<rect width="9" height="9" fill="blue" mask="url(#m5)"/>', masks(6)))).toBe('too_complex')
+    expect(() => readSvg(svg('<rect width="9" height="9" fill="blue" mask="url(#m2)"/>', masks(3)))).not.toThrow()
+    expect(() => readSvg(svg('<rect width="9" height="9" mask="url(#a)"/>', '<mask id="a"><rect width="9" height="9" mask="url(#a)"/></mask>'))).not.toThrow()
+    expect(await problem(svg(`<text font-size="20" fill="black">${'parola '.repeat(15_000)}</text>`))).toBe('too_complex')
+    const spaces = ' '.repeat(20_000)
+    expect(await problem(svg(`<path fill="red" d="M10 10H20V20Z${spaces}"/><text style="font:x${spaces}x" font-size="20" fill="red" x="5" y="50">ciao</text><path fill="red" d="M0 0a1 1${spaces}x"/>`))).toBe('none')
+  })
 
   it('counts the shapes of the page, not those of its clips and texts', async () => {
     const clipped = Array.from({ length: 1001 }, (_, i) => `<clipPath id="c${i}"><rect width="${3 + i}" height="3"/></clipPath><rect width="5" height="5" fill="red" clip-path="url(#c${i})"/>`).join('')

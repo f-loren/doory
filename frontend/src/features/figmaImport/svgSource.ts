@@ -3,7 +3,7 @@
  * shapes, gradients and clips but not photos in a pattern, masks, effects or lines of text. Everything happens in an
  * inert document: nothing of the file is ever inserted in the page, and nothing outside the file is ever loaded.
  */
-import { type TMat2D, util } from 'fabric'
+import { Color, type TMat2D, util } from 'fabric'
 import { rgbaToHex } from '@/editor/engine/colors'
 import { MAX_SHAPE_BLUR } from '@/editor/engine/objects/shapeBlur'
 import { clampDimension } from '@/lib/document'
@@ -18,15 +18,18 @@ export const IMPORT_LIMITS = {
   bundle: 500,
   /** Elements of any kind in one file. */
   elements: 100_000,
+  /** Letters in one file. */
+  letters: 100_000,
 } as const
 
 /** A small file can ask for endless work (every rule of a style sheet on every element): this much is done at most. */
 const MAX_STYLE_CHECKS = 20_000_000
 const MAX_STYLE_CHARS = 10_000_000
-/** Honest attributes are shorter, but for these: a longer one is only there to slow down who reads it. */
-const LONG_ATTRIBUTES = /^(?:d|points|href|xlink:href)$/
-const MAX_ATTRIBUTE = 20_000
-const MAX_TRANSFORM = 1000
+/** Masks, clips, patterns and effects to draw, counted again for each use: inside one another they multiply. */
+const MAX_LAYERS = 50_000
+/** Honest attributes are shorter, but for a few: a longer one is only there to slow down who reads it. */
+const MAX_ATTRIBUTE = 1000
+const LONG_ATTRIBUTES: readonly [RegExp, number][] = [[/^(?:d|points|href|xlink:href)$/, Infinity], [/^(?:style|x|y|dx|dy|values|tableValues|data-figma-.*)$/, 20_000]]
 
 export type FigmaImportProblem = 'not_svg' | 'too_large' | 'too_complex'
 
@@ -75,6 +78,7 @@ const DRAWN = `${SHAPES}, image, text`
 const DEFINITIONS = 'defs, clipPath, mask, symbol, marker, pattern, filter, linearGradient, radialGradient, title, desc, metadata'
 /** Pictures inside the file only: any other address would make the browser call an outside site. */
 const EMBEDDED_PICTURE = /^data:image\/(?:png|jpe?g|webp|gif);base64,/i
+const MARKERS = ['marker', 'marker-start', 'marker-mid', 'marker-end']
 const PRESENTATION = /^(?:(?:fill|stroke|font|clip|letter|text|stop|flood|marker)(?:-[a-z]+)*|opacity|mask|mask-type|filter|display|visibility|paint-order|mix-blend-mode|white-space)$/
 
 export function hrefOf(el: Element): string {
@@ -101,11 +105,41 @@ function readRules(css: string): [string, string][] {
   })
 }
 
-function readDeclarations(body: string): [string, string][] {
+const COLORS = ['fill', 'stroke', 'stop-color', 'flood-color']
+
+/** Tells the colours only a browser knows (`color(display-p3 …)`, which Figma can write) in the way Fabric reads them. */
+function colorReader(): (value: string) => string | null {
+  const known = new Map<string, string | null>()
+  let ctx: CanvasRenderingContext2D | null = null
+  const read = (value: string): string | null => {
+    if (value.length > MAX_ATTRIBUTE) return null
+    const fallback = /^var\(\s*--[^,()]*,(.+)\)$/.exec(value)?.[1].trim()
+    if (fallback) return read(fallback)
+    if (/^(?:none|inherit|currentcolor|url\(.*)$/i.test(value) || (value && !new Color(value).isUnrecognised)) return value
+    ctx ??= util.createCanvasElement().getContext('2d', { willReadFrequently: true })
+    if (!ctx) return null
+    ctx.fillStyle = '#010203'
+    ctx.fillStyle = value
+    if (ctx.fillStyle === '#010203') return null
+    ctx.clearRect(0, 0, 1, 1)
+    ctx.fillRect(0, 0, 1, 1)
+    const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data
+    return rgbaToHex({ r, g, b, a: a / 255 })
+  }
+  return (value) => {
+    if (!known.has(value)) known.set(value, read(value))
+    return known.get(value) ?? null
+  }
+}
+
+/** The declarations that count here; like in a browser, a colour that isn't one leaves the one before it. */
+function readDeclarations(body: string, colorOf: (value: string) => string | null): [string, string][] {
   return body.split(';').flatMap((declaration): [string, string][] => {
-    const [name, ...value] = declaration.split(':')
+    const [name, ...rest] = declaration.split(':')
     const property = name.trim().toLowerCase()
-    return PRESENTATION.test(property) ? [[property, value.join(':').replace('!important', '').trim()]] : []
+    const written = rest.join(':').replace('!important', '').trim()
+    const value = COLORS.includes(property) ? colorOf(written) : written
+    return PRESENTATION.test(property) && value !== null && value.length <= MAX_ATTRIBUTE ? [[property, value]] : []
   })
 }
 
@@ -115,6 +149,14 @@ function flattenStyles(root: Element): void {
   sheets.forEach((sheet) => sheet.remove())
   const rules = sheets.flatMap((sheet) => readRules(sheet.textContent ?? ''))
   if (rules.length * root.querySelectorAll('*').length > MAX_STYLE_CHECKS) throw new FigmaImportError('too_complex')
+  const colorOf = colorReader()
+  for (const name of COLORS) {
+    for (const el of root.querySelectorAll(`[${name}]`)) {
+      const color = colorOf((el.getAttribute(name) ?? '').trim())
+      if (color === null) el.removeAttribute(name)
+      else el.setAttribute(name, color)
+    }
+  }
   let written = 0
   for (const [selector, body] of rules) {
     let targets: Element[] = []
@@ -123,12 +165,12 @@ function flattenStyles(root: Element): void {
     } catch {
       // `@font-face` and the like: not a selector.
     }
-    const declarations = readDeclarations(body)
+    const declarations = readDeclarations(body, colorOf)
     written += targets.length * declarations.reduce((sum, [name, value]) => sum + name.length + value.length, 0)
     if (written > MAX_STYLE_CHARS) throw new FigmaImportError('too_complex')
     for (const el of targets) for (const [name, value] of declarations) el.setAttribute(name, value)
   }
-  for (const el of [root, ...root.querySelectorAll('[style]')]) for (const [name, value] of readDeclarations(el.getAttribute('style') ?? '')) el.setAttribute(name, value)
+  for (const el of [root, ...root.querySelectorAll('[style]')]) for (const [name, value] of readDeclarations(el.getAttribute('style') ?? '', colorOf)) el.setAttribute(name, value)
   // These two only count in a style.
   for (const name of ['mix-blend-mode', 'font']) for (const el of root.querySelectorAll(`[${name}]`)) el.setAttribute('style', `${name}:${el.getAttribute(name)};${el.getAttribute('style') ?? ''}`)
 }
@@ -143,7 +185,9 @@ function removeUnsafe(root: Element): boolean {
   }
   for (const el of [root, ...root.querySelectorAll('*')]) {
     for (const { name, value } of [...el.attributes]) {
-      if (value.length > (/transform$/i.test(name) ? MAX_TRANSFORM : MAX_ATTRIBUTE) && !LONG_ATTRIBUTES.test(name)) el.removeAttribute(name)
+      if (value.length > (LONG_ATTRIBUTES.find(([names]) => names.test(name))?.[1] ?? MAX_ATTRIBUTE)) el.removeAttribute(name)
+      // Long stretches of spaces are what slows down most the expressions Fabric reads attributes with.
+      else if (/\s\s/.test(value)) el.setAttribute(name, value.replace(/\s+/g, ' '))
     }
     const href = hrefOf(el)
     if (!href || href.startsWith('#') || EMBEDDED_PICTURE.test(href)) continue
@@ -194,6 +238,26 @@ function expandCopies(doc: Document): void {
     }
     el.replaceWith(holder)
   }
+}
+
+/** How many times something is drawn aside before it shows: every use of a mask, clip, pattern or filter, and those inside it. */
+function countLayers(root: Element): number {
+  const known = new Map<Element, number>()
+  const count = (el: Element): number => {
+    const before = known.get(el)
+    if (before !== undefined) return before
+    // Stops at a definition that uses itself, as browsers do.
+    known.set(el, 0)
+    let sum = 0
+    for (const child of el.children) if (!child.matches(DEFINITIONS)) sum += count(child)
+    for (const name of ['mask', 'clip-path', 'filter', 'fill', 'stroke', ...MARKERS]) {
+      const definition = used(el, name)
+      if (definition && !definition.localName.endsWith('Gradient')) sum += 1 + count(definition)
+    }
+    known.set(el, sum)
+    return sum
+  }
+  return count(root)
 }
 
 /** What shows on the page: not the shapes of clips, patterns and the like. */
@@ -327,7 +391,8 @@ function patternPhoto(pattern: Element): PhotoSource | null {
 }
 
 function photoFile(image: Element): Pick<PhotoSource, 'src' | 'name'> {
-  return { src: hrefOf(image), name: image.getAttribute('data-name') ?? '' }
+  // `image/jpg`, which some programs write, isn't the name of the format: the server wouldn't take it.
+  return { src: hrefOf(image).replace(/^data:image\/jpg/i, 'data:image/jpeg'), name: image.getAttribute('data-name') ?? '' }
 }
 
 /** The first colour of a gradient Figma could only write as its own note (angular and diamond gradients). */
@@ -351,6 +416,8 @@ export function readSvg(text: string): SvgSource {
   expandCopies(doc)
   flattenStyles(root)
   const { width, height, scale } = sizeRoot(root)
+  if (countLayers(root) > MAX_LAYERS) throw new FigmaImportError('too_complex')
+  if ([...root.querySelectorAll('text')].reduce((sum, el) => sum + (el.textContent?.length ?? 0), 0) > IMPORT_LIMITS.letters) throw new FigmaImportError('too_complex')
   if (drawn(root).length > IMPORT_LIMITS.shapes) bundleShapes(root)
   let count = 0
   for (const el of [root, ...root.querySelectorAll('*')]) el.setAttribute('data-n', String(count++))
@@ -369,7 +436,7 @@ export function readSvg(text: string): SvgSource {
   const numberOf = (el: Element): string => el.getAttribute('data-n') ?? ''
   const standIn = (el: Element, attributes: Record<string, string>): Element => {
     const rect = doc.createElementNS(SVG_NS, 'rect')
-    for (const { name, value } of [...el.attributes]) if (!name.includes(':') && name !== 'style') rect.setAttribute(name, value)
+    for (const { name, value } of [...el.attributes]) if (!name.includes(':') && name !== 'style' && name !== 'href') rect.setAttribute(name, value)
     for (const [name, value] of Object.entries(attributes)) rect.setAttribute(name, value)
     return rect
   }
@@ -404,16 +471,34 @@ export function readSvg(text: string): SvgSource {
     el.setAttribute('data-clip', `${el.getAttribute('data-clip') ?? ''} ${clips++}`.trim())
   }
 
-  const fillWithPhoto = (el: Element, photo: PhotoSource): void => {
-    photos.set(numberOf(el), photo)
-    if (el.hasAttribute('stroke')) {
-      const border = el.cloneNode() as Element
-      border.setAttribute('fill', 'none')
-      border.setAttribute('data-n', String(count++))
-      el.after(border)
+  /** Puts the border of a photo in a shape of its own, both in a group that takes what concerned the two together. */
+  const splitBorder = (el: Element, own: string, border: string): void => {
+    const group = el.ownerDocument.createElementNS(SVG_NS, 'g')
+    el.before(group)
+    // The effects are measured where the element was: its transform goes along.
+    for (const name of ['data-n', 'data-shadow', 'transform', 'filter', 'mask', 'clip-path', 'opacity', 'mix-blend-mode']) {
+      if (el.hasAttribute(name)) group.setAttribute(name, el.getAttribute(name) ?? '')
+      el.removeAttribute(name)
     }
-    el.setAttribute('fill', '#000000')
+    if (group.hasAttribute('mix-blend-mode')) group.setAttribute('style', `mix-blend-mode:${group.getAttribute('mix-blend-mode')}`)
+    el.removeAttribute('style')
+    const line = el.cloneNode() as Element
+    line.setAttribute('fill', 'none')
+    line.setAttribute('data-n', border)
+    el.setAttribute('data-n', own)
     el.removeAttribute('stroke')
+    group.append(el, line)
+  }
+  const fillWithPhoto = (el: Element, photo: PhotoSource): void => {
+    if ((el.getAttribute('stroke') ?? 'none') !== 'none') {
+      const [own, border] = [String(count++), String(count++)]
+      // In both files: either part may have to be drawn.
+      const same = original.querySelector(`[data-n="${numberOf(el)}"]`)
+      if (same) splitBorder(same, own, border)
+      splitBorder(el, own, border)
+    }
+    photos.set(numberOf(el), photo)
+    el.setAttribute('fill', '#000000')
   }
 
   const visit = (el: Element): void => {
@@ -421,6 +506,8 @@ export function readSvg(text: string): SvgSource {
     if (el.getAttribute('display') === 'none' || el.hasAttribute('data-figma-skip-parse')) return el.remove()
     if (el.matches(DRAWN) && /^(?:hidden|collapse)$/.test(el.closest('[visibility]')?.getAttribute('visibility') ?? '')) return el.remove()
     if (el.hasAttribute('data-bundle') && asPicture(el)) return
+
+    if (el.matches(SHAPES) && MARKERS.some((name) => used(el.closest(`[${name}]`) ?? el, name)) && asPicture(el)) return
 
     const filter = used(el, 'filter')
     if (filter) {
@@ -468,7 +555,9 @@ export function readSvg(text: string): SvgSource {
       for (const [name, value] of Object.entries({ width: '1', height: '1', 'data-probe': '', transform: el.getAttribute('transform') ?? '' })) probe.setAttribute(name, value)
       el.before(probe)
       // One style per text: a program that styles the lines instead gets that of the first one.
-      for (const { name, value } of [...(el.querySelector('tspan')?.attributes ?? [])]) if (PRESENTATION.test(name) && !el.hasAttribute(name)) el.setAttribute(name, value)
+      const styles = [...el.querySelectorAll('tspan')].map((line) => [...line.attributes].filter(({ name }) => PRESENTATION.test(name)))
+      for (const { name, value } of styles[0] ?? []) if (!el.hasAttribute(name)) el.setAttribute(name, value)
+      if (el.querySelector('textPath') || styles.some((style) => style.some(({ name, value }) => el.getAttribute(name) !== value))) lostEffects = true
     } else for (const child of [...el.children]) visit(child)
   }
   for (const child of [...root.children]) visit(child)
@@ -476,5 +565,8 @@ export function readSvg(text: string): SvgSource {
   root.querySelectorAll('image, pattern, mask, filter, clipPath').forEach((el) => el.remove())
   root.querySelectorAll('[clip-path]').forEach((el) => el.removeAttribute('clip-path'))
   if (drawn(root).filter((el) => !el.hasAttribute('data-probe') && !el.closest('[data-clip-shape]')).length > IMPORT_LIMITS.shapes) throw new FigmaImportError('too_complex')
-  return { width, height, svg: new XMLSerializer().serializeToString(doc), original, photos, pictures, shadows, blurs, lostEffects, lostParts }
+  const svg = new XMLSerializer().serializeToString(doc)
+  // What is too long for a string comes out empty.
+  if (!svg) throw new FigmaImportError('too_complex')
+  return { width, height, svg, original, photos, pictures, shadows, blurs, lostEffects, lostParts }
 }
