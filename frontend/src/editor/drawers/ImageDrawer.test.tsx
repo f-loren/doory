@@ -45,7 +45,7 @@ const page = (provider: string, results: StockPhoto[], extra: Partial<StockPage>
 
 let engine: EditorEngine | null = null
 
-async function open(stock: Stock) {
+async function open(stock: Stock, pickTab = true) {
   const setup = await setupEditor()
   engine = setup.engine
   ;(engine.adapter.services as { stock: Stock | null }).stock = stock
@@ -56,7 +56,7 @@ async function open(stock: Stock) {
       </EditorProvider>,
     )
   })
-  await userEvent.click(screen.getByTestId('image-tab-stock'))
+  if (pickTab) await userEvent.click(screen.getByTestId('image-tab-stock'))
 }
 
 function fakeStock(overrides: Partial<Stock> = {}): Stock {
@@ -153,9 +153,25 @@ describe('ImageDrawer stock photos', () => {
     expect(await screen.findAllByTestId('stock-photo')).toHaveLength(1)
     expect(screen.getByTestId('stock-source-library')).toHaveTextContent('FrameClub')
     expect(screen.getByTestId('stock-source-library')).toHaveAttribute('aria-selected', 'true')
-    expect(stock.search).toHaveBeenCalledWith('nature', 1, 'library')
+    expect(stock.search).toHaveBeenCalledWith('', 1, 'library')
     expect(screen.getByTestId('stock-photo')).toHaveAttribute('title', 'Photo by Linus on FrameClub')
     expect(screen.getByTestId('stock-attribution')).toHaveTextContent(/^Photos from FrameClub$/)
+  })
+
+  it('opens on the self-hosted library, first and under its name, when it is the only source', async () => {
+    const library = { name: 'library', label: 'FrameClub', attribution: 'Photos from FrameClub', url: 'https://photos.example.com/' }
+    const stock = fakeStock({ providers: vi.fn(async () => ({ providers: [library], all: [], default: 'library' })) })
+    await open(stock, false)
+    const [first] = await waitFor(() => {
+      const tabs = screen.getAllByRole('tab')
+      expect(tabs[0]).toHaveTextContent('FrameClub')
+      return tabs
+    })
+    expect(first).toHaveAttribute('aria-selected', 'true')
+    await screen.findAllByTestId('stock-photo')
+    expect(stock.search).toHaveBeenCalledWith('', 1, 'library')
+    await userEvent.click(screen.getByRole('tab', { name: t.imageDrawer.uploads }))
+    expect(screen.getByRole('tab', { name: t.imageDrawer.uploads })).toHaveAttribute('aria-selected', 'true')
   })
 
   it('names the providers the All search skipped', async () => {

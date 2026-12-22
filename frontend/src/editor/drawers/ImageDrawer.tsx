@@ -6,6 +6,7 @@ import { I } from '../chrome/icons'
 import { useEditor, useEditorState, useEditorStateShallow } from '../context'
 import { imageFilesFrom } from '../engine/files'
 import { useAsyncList } from '../hooks/useAsyncList'
+import { useLibraryLabel } from '../hooks/useLibraryLabel'
 import { useResolvedSrc } from '../hooks/useResolvedSrc'
 import type { PanelProps } from '../panels/registry'
 import { t } from '../strings'
@@ -144,11 +145,14 @@ function UploadsTab({ close }: PanelProps) {
 const StockTab = loadable(() => import('./StockTab').then((m) => m.StockTab))
 const GridTab = loadable(() => import('./GridTab').then((m) => m.GridTab))
 
-/** Image drawer: uploaded photos, image-grid layouts, and stock photos when the server offers them. */
+/** Image drawer: uploaded photos, image-grid layouts, and stock photos when the server offers them. A photo library of the
+ *  server's own, when it is the only source, comes first under its name. */
 export function ImageDrawer(props: PanelProps) {
   const editor = useEditor()
   const hasStock = editor.adapter.services.stock !== null
-  const [tab, setTab] = useState<'uploads' | 'grids' | 'stock'>('uploads')
+  const library = useLibraryLabel(editor.adapter.services.stock)
+  const [picked, setTab] = useState<'uploads' | 'grids' | 'stock' | null>(null)
+  const tab = picked ?? (library ? 'stock' : 'uploads')
   const moveBetweenTabs = (e: React.KeyboardEvent<HTMLDivElement>): void => {
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
     const tabs = [...e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')]
@@ -160,9 +164,25 @@ export function ImageDrawer(props: PanelProps) {
     next?.focus()
     next?.click()
   }
+  const stockTab = hasStock ? (
+    <button
+      type="button"
+      id="image-tab-stock"
+      role="tab"
+      className={styles.tab}
+      aria-controls="image-panel-stock"
+      aria-selected={tab === 'stock'}
+      tabIndex={tab === 'stock' ? 0 : -1}
+      data-testid="image-tab-stock"
+      onClick={() => setTab('stock')}
+    >
+      {library ?? t.imageDrawer.stock}
+    </button>
+  ) : null
   return (
     <>
       <div className={styles.tabs} role="tablist" aria-label={t.imageDrawer.tabs} onKeyDown={moveBetweenTabs}>
+        {library ? stockTab : null}
         <button
           type="button"
           id="image-tab-uploads"
@@ -189,21 +209,7 @@ export function ImageDrawer(props: PanelProps) {
         >
           {t.imageDrawer.grids}
         </button>
-        {hasStock ? (
-          <button
-            type="button"
-            id="image-tab-stock"
-            role="tab"
-            className={styles.tab}
-            aria-controls="image-panel-stock"
-            aria-selected={tab === 'stock'}
-            tabIndex={tab === 'stock' ? 0 : -1}
-            data-testid="image-tab-stock"
-            onClick={() => setTab('stock')}
-          >
-            {t.imageDrawer.stock}
-          </button>
-        ) : null}
+        {library ? null : stockTab}
       </div>
       {tab === 'uploads' ? (
         <div id="image-panel-uploads" role="tabpanel" aria-labelledby="image-tab-uploads">

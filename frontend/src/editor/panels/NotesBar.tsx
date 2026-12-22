@@ -4,6 +4,7 @@ import { useEditor, useEditorState } from '../context'
 import { pageNotes } from '../presenter/pageProps'
 import { DurationChip } from '../presenter/DurationChip'
 import { NOTES_MAX_LENGTH } from '../presenter/timing'
+import { stillsOnly } from '../stillsOnly'
 import { t } from '../strings'
 import { IconButton } from '../ui/Button'
 import { setNotesOpen, useNotesOpen } from './notesVisibility'
@@ -135,5 +136,7 @@ function NotesBar() {
 
 /** Renders the notes bar while it is switched on (the Notes button of the pages pill, the More menu or `Shift+N`). */
 export function NotesHost() {
-  return useNotesOpen() ? <NotesBar /> : null
+  const editor = useEditor()
+  const open = useNotesOpen()
+  return open && !stillsOnly(editor) ? <NotesBar /> : null
 }

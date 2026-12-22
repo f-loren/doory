@@ -1,3 +1,4 @@
+import { msg } from '@/i18n/catalog'
 import { MAX_DIMENSION_PX, type DocUnit } from '@/types/document'
 import { getSizePresets, type SizePreset, type SizePresetCatalogue } from '@/lib/sizePresets'
 
@@ -119,15 +120,15 @@ export function resolveCreateSpec(params: URLSearchParams, catalogue: SizePreset
   if (slug && /^[\w-]{1,120}$/.test(slug)) return { kind: 'template', slug }
   const fallback = getPreset(DEFAULT_PRESET_ID, catalogue) ?? catalogue.presets[0]
   const preset = getPreset(params.get('preset'), catalogue)
-  if (preset) return { kind: 'size', width: preset.width, height: preset.height, unit: preset.unit, presetId: preset.id, title: 'Untitled design' }
+  if (preset) return { kind: 'size', width: preset.width, height: preset.height, unit: preset.unit, presetId: preset.id, title: msg('Untitled design') }
   const w = params.get('w')
   const h = params.get('h')
   if (w && h) {
     const unit = (CUSTOM_UNITS as string[]).includes(params.get('unit') ?? '') ? (params.get('unit') as CustomUnit) : 'px'
     const parsed = parseCustomSize({ width: w, height: h, unit })
-    if (parsed.ok) return { kind: 'size', width: parsed.width, height: parsed.height, unit: parsed.unit, title: 'Untitled design' }
+    if (parsed.ok) return { kind: 'size', width: parsed.width, height: parsed.height, unit: parsed.unit, title: msg('Untitled design') }
   }
-  return { kind: 'size', width: fallback.width, height: fallback.height, unit: fallback.unit, presetId: fallback.id, title: 'Untitled design' }
+  return { kind: 'size', width: fallback.width, height: fallback.height, unit: fallback.unit, presetId: fallback.id, title: msg('Untitled design') }
 }
 
 export function createUrl(target: { presetId: string } | { width: number; height: number; unit: CustomUnit } | { template: string }): string {

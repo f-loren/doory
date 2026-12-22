@@ -310,16 +310,20 @@
   .zoom {
     right: var(--space-2);
     bottom: var(--space-2);
-    gap: var(--space-1);
-    padding: var(--space-1) var(--space-2);
+    gap: 0;
+    padding: var(--space-1);
   }
-  /* Phones zoom with two fingers: the slider and the notes and timeline toggles (both in the View menu) make room for the page controls. */
+  /* Phones zoom with two fingers: the slider and the notes, timeline and spread toggles (all in the View menu) make room for the page controls. */
   .slider,
   .roomy {
     display: none;
   }
   .percent {
     display: none;
+  }
+  /* Both pills share one row down to 360 px. */
+  .zoomBtn {
+    min-width: 36px;
   }
   .pages {
     left: var(--space-2);
