@@ -138,8 +138,8 @@ random picture from each site, a new one every time the page opens:
 INSPO_IMAGES_ENABLED=true
 ```
 
-- The API reads each site's public list of pages once a day, and one page (its share picture and title) at most
-  every 20 seconds, whoever is looking. Pictures seen that day are shown in between. As with stock searches, this
+- The API reads each site's public list of pages once a day. At most every 20 seconds, whoever is looking, it reads
+  one page (its share picture and title), or a second one when the first has no picture. Pictures seen that day are shown in between. As with stock searches, this
   only holds across workers when they share a cache (`CACHE_URL`).
 - The browser loads the pictures from the sites themselves, so the sites see your visitors' addresses. Nothing is
   copied to your server.

@@ -25,7 +25,10 @@ describe('Inspo page', () => {
     const image = tile('Visuelle').querySelector('img') as HTMLImageElement
     expect(image).toHaveAttribute('src', 'https://visuelle.co.uk/nubank.webp')
     expect(screen.getByRole('link', { name: 'Visuelle' })).toHaveAttribute('rel', 'noopener noreferrer')
-    await waitFor(() => expect(within(tile('TYPE01')).getAllByText('TYPE01')).toHaveLength(2))
+    // After the second try.
+    await waitFor(() => expect(within(tile('TYPE01')).getAllByText('TYPE01')).toHaveLength(2), { timeout: 4500 })
+
+    expect(tile('TYPE01').querySelector('a')).toHaveAttribute('href', 'https://type-01.com/')
 
     fireEvent.error(image)
     expect(within(tile('Visuelle')).getAllByText('Visuelle')).toHaveLength(2)

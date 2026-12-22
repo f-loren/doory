@@ -24,22 +24,23 @@ const NEW_TAB = { target: '_blank', rel: 'noopener noreferrer' } as const
 
 /** A site with a picture of its own, loaded from the site and linked to its page there; without one, its name in large type. */
 function SiteTile({ site, pictures }: { site: (typeof SITES)[number]; pictures: boolean }) {
-  // Never kept: opening the page again asks for another picture.
-  const { data, isLoading } = useQuery({ queryKey: ['inspo', site.id], queryFn: ({ signal }) => inspoApi.picture(site.id, signal), enabled: pictures, retry: false, staleTime: Infinity, gcTime: 0 })
+  // Never kept: opening the page again asks for another picture. The second try is for the day's first opening, when
+  // the server may still be reading the site for someone else and has no picture to show meanwhile.
+  const { data, isLoading } = useQuery({ queryKey: ['inspo', site.id], queryFn: ({ signal }) => inspoApi.picture(site.id, signal), enabled: pictures, retry: 1, retryDelay: 3000, staleTime: Infinity, gcTime: 0 })
   const [broken, setBroken] = useState(false)
   const picture = broken ? undefined : data
 
   return (
     <li className={styles.tile} data-site={site.id}>
-      {picture ? (
-        <a href={picture.page_url} {...NEW_TAB} className={styles.picture} tabIndex={-1} aria-hidden="true">
+      <a href={picture?.page_url ?? site.url} {...NEW_TAB} className={styles.picture} tabIndex={-1} aria-hidden="true">
+        {picture ? (
           <img src={picture.image_url} alt="" onError={() => setBroken(true)} />
-        </a>
-      ) : (
-        <div className={styles.picture} aria-hidden="true">
-          {isLoading ? <Skeleton height="100%" radius="0" /> : <span className={styles.big}>{site.name}</span>}
-        </div>
-      )}
+        ) : isLoading ? (
+          <Skeleton height="100%" radius="0" />
+        ) : (
+          <span className={styles.big}>{site.name}</span>
+        )}
+      </a>
       <div className={styles.text}>
         <a href={site.url} {...NEW_TAB} className={styles.name}>
           {site.name}
