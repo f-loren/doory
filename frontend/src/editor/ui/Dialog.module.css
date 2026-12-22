@@ -116,6 +116,30 @@
   }
 }
 
+/* A sheet from the bottom of a phone's screen. */
+.sheet {
+  align-items: flex-end;
+  padding: 48px 0 0;
+}
+.sheet .dialog {
+  height: 100%;
+  max-height: none;
+  border-width: 0;
+  border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+  overflow: hidden;
+}
+.sheet .header button {
+  --btn-h: 44px;
+}
+.sheet .body {
+  flex: 1;
+  min-height: 0;
+  overscroll-behavior: contain;
+}
+.sheet .footer {
+  padding-bottom: calc(var(--space-4) + env(safe-area-inset-bottom));
+}
+
 @keyframes fade {
   from {
     opacity: 0;

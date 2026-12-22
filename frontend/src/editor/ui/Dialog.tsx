@@ -15,12 +15,14 @@ interface DialogProps {
   description?: string
   /** A column beside the title and body (a preview); the footer runs under both. On narrow screens it goes on top. */
   aside?: ReactNode
+  /** Fills a phone's screen from the bottom, instead of floating in the middle. */
+  sheet?: boolean
 }
 
 const FOCUSABLE = 'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])'
 
 /** Modal dialog with a focus trap, Escape to close and focus restoration. */
-export function Dialog({ title, onClose, children, footer, width = 520, description, aside }: DialogProps) {
+export function Dialog({ title, onClose, children, footer, width = 520, description, aside, sheet }: DialogProps) {
   const root = usePortalRoot()
   const ref = useRef<HTMLDivElement>(null)
   const titleId = useId()
@@ -67,7 +69,7 @@ export function Dialog({ title, onClose, children, footer, width = 520, descript
 
   if (!root) return null
   return createPortal(
-    <div className={styles.overlay} onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div className={`${styles.overlay} ${sheet ? styles.sheet : ''}`} onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
       <div
         ref={ref}
         role="dialog"

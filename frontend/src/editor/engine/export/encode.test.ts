@@ -59,7 +59,7 @@ describe('encodeRaster: the browser first, the server when it helps', () => {
 
   it('on a server failure keeps the browser file and says so', async () => {
     const adapter = server(async () => {
-      throw new ApiError({ status: 503, code: 'export_busy', message: 'Busy' })
+      throw new ApiError({ status: 503, code: 'optimizer_failed', message: 'Broken' })
     })
     const out = await encodeRaster(fakeCanvas(), 'png', { ...options, optimize: true }, adapter)
     expect(out.format).toBe('png')
@@ -115,6 +115,38 @@ describe('encodeRaster: the browser first, the server when it helps', () => {
     expect(adapter.optimizeImage).toHaveBeenCalledTimes(2)
     expect(out).toMatchObject({ format: 'jpg', optimized: true })
     expect(out.note).toBeUndefined()
+  })
+
+  it('a server still at work on this account’s last file is asked again, not skipped', async () => {
+    vi.useFakeTimers()
+    const adapter = server()
+    adapter.optimizeImage.mockRejectedValueOnce(new ApiError({ status: 503, code: 'export_busy', message: 'Busy', retryAfter: 5 }))
+    const pending = encodeRaster(fakeCanvas(), 'jpg', { ...options, optimize: true }, adapter)
+    await vi.advanceTimersByTimeAsync(2100)
+    expect(await pending).toMatchObject({ optimized: true, note: undefined })
+
+    adapter.optimizeImage.mockRejectedValue(new ApiError({ status: 503, code: 'export_busy', message: 'Busy' }))
+    const stuck = encodeRaster(fakeCanvas(), 'jpg', { ...options, optimize: true }, adapter)
+    await vi.advanceTimersByTimeAsync(20_100)
+    expect(await stuck).toMatchObject({ optimized: false, note: t.dialog.downloadServerSkipped })
+  })
+
+  it('busy answers don’t use up the waits for a rate limit, and an outside optimizer is not asked again', async () => {
+    vi.useFakeTimers()
+    const busy = new ApiError({ status: 503, code: 'export_busy', message: 'Busy' })
+    const adapter = server()
+    for (let i = 0; i < 3; i++) adapter.optimizeImage.mockRejectedValueOnce(busy)
+    adapter.optimizeImage.mockRejectedValueOnce(new ApiError({ status: 429, code: 'throttled', message: 'Slow down', retryAfter: 1 }))
+    const pending = encodeRaster(fakeCanvas(), 'jpg', { ...options, optimize: true }, adapter)
+    await vi.advanceTimersByTimeAsync(7100)
+    expect(await pending).toMatchObject({ optimized: true })
+
+    const outside = server(async () => {
+      throw busy
+    })
+    outside.imageOptimize = { ...outside.imageOptimize!, optimizers: [{ ...outside.imageOptimize!.optimizers[0], id: 'far', sendsOffsite: true }] }
+    expect(await encodeRaster(fakeCanvas(), 'jpg', { ...options, optimize: true, optimizer: 'far' }, outside)).toMatchObject({ optimized: false })
+    expect(outside.optimizeImage).toHaveBeenCalledTimes(1)
   })
 
   it('waits at most a minute per try, and keeps the browser file after a few tries', async () => {

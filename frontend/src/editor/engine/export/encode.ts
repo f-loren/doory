@@ -28,6 +28,9 @@ const RATE_RETRIES = 3
 /** The longest wait for one retry, and the wait when the server names none (seconds). */
 const MAX_WAIT = 60
 const DEFAULT_WAIT = 10
+/** The server makes one file at a time per account (`export_busy`), also one just cancelled: these waits are short. */
+const BUSY_WAIT = 2
+const BUSY_RETRIES = 10
 
 const aborted = (): DOMException => new DOMException('Aborted', 'AbortError')
 
@@ -47,14 +50,17 @@ function pause(seconds: number, signal?: AbortSignal): Promise<void> {
   })
 }
 
-/** The server's file. Too many pages a minute (429): wait as asked and try again, so a ZIP doesn't mix optimized and browser files. */
-async function askServer(optimizeImage: NonNullable<OptimizeAdapter['optimizeImage']>, input: OptimizeImageInput): Promise<OptimizedImage> {
-  for (let attempt = 0; ; attempt++) {
+/** The server's file. Too many pages a minute (429), or a server still at work: wait and try again, so a ZIP doesn't mix optimized and browser files. */
+async function askServer(optimizeImage: NonNullable<OptimizeAdapter['optimizeImage']>, input: OptimizeImageInput, busyRetries: number): Promise<OptimizedImage> {
+  let busy = 0
+  let limited = 0
+  for (;;) {
     try {
       return await optimizeImage(input)
     } catch (err) {
-      if (!isApiError(err) || !err.isRateLimited || attempt >= RATE_RETRIES) throw err
-      await pause(Math.min(MAX_WAIT, err.retryAfter ?? DEFAULT_WAIT), input.signal)
+      if (isApiError(err) && err.code === 'export_busy' && busy++ < busyRetries) await pause(BUSY_WAIT, input.signal)
+      else if (isApiError(err) && err.isRateLimited && limited++ < RATE_RETRIES) await pause(Math.min(MAX_WAIT, err.retryAfter ?? DEFAULT_WAIT), input.signal)
+      else throw err
     }
   }
 }
@@ -96,6 +102,9 @@ export async function encodeRaster(canvas: HTMLCanvasElement, format: RasterForm
   if (!optimizeImage || !serverConverts(adapter, format) || !wantsServer(format, options)) return fallback()
   try {
     const png = local.format === 'png' ? local.blob : await canvasToBlob(canvas, 'image/png')
+    const optimizer = options.optimizer ?? adapter.imageOptimize?.default
+    // Every try with an outside optimizer counts against its limit, a busy answer too.
+    const offsite = options.optimize && adapter.imageOptimize?.optimizers.find((o) => o.id === optimizer)?.sendsOffsite
     const result = await askServer(optimizeImage, {
       file: png,
       format,
@@ -107,7 +116,7 @@ export async function encodeRaster(canvas: HTMLCanvasElement, format: RasterForm
       progressive: format === 'jpg' ? options.progressive === true : undefined,
       optimize: options.optimize ? (options.optimizer ?? true) : false,
       signal,
-    })
+    }, offsite ? 0 : BUSY_RETRIES)
     return { blob: result.blob, format: result.format, bytesBefore: result.bytesBefore, optimized: result.optimized, note: result.warnings[0] }
   } catch (err) {
     if (err instanceof DOMException && err.name === 'AbortError') throw err
