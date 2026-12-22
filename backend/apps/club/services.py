@@ -3,16 +3,18 @@
 from __future__ import annotations
 
 import hashlib
+import json
+import re
 from pathlib import PurePosixPath
 from typing import Any
 from urllib.parse import unquote
 
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
-from django.db import transaction
+from django.db import models, transaction
 
 from apps.assets.storage import delete_files_on_commit
-from apps.designs.models import Design
+from apps.designs.models import Design, DesignVersion
 from apps.designs.services import _thumbnail_copy, create_design
 from apps.designs.validators import describe_document
 
@@ -30,20 +32,35 @@ def _keep_file(name: str) -> str | None:
     try:
         with default_storage.open(name, "rb") as handle:
             data = handle.read()
-    except OSError:
+    except (OSError, ValueError):
         return None
     target = f"{FILES}{hashlib.sha256(data).hexdigest()}{path.suffix.lower()}"
-    # shortcut: these copies count towards nobody's quota and are never deleted (designs made from a template
-    # point at them), add a clean-up command if they grow too large.
+    # shortcut: these copies count towards nobody's quota and stay while the club lives (designs made from a
+    # template point at them), add a clean-up command if they grow too large.
     if not default_storage.exists(target):
         target = default_storage.save(target, ContentFile(data))
     return default_storage.url(target)
+
+
+def delete_unused_files_on_commit(document: dict) -> None:
+    """Delete the copies `document` shows, unless another template, a design or one of its versions does."""
+    names = set(re.findall(rf"{FILES}[0-9a-f]{{64}}\.\w+", json.dumps(document)))
+    owners: tuple[type[models.Model], ...] = (ClubTemplate, Design, DesignVersion)
+
+    def delete() -> None:
+        for name in names:
+            if not any(owner.objects.filter(document__icontains=name).exists() for owner in owners):
+                default_storage.delete(name)
+
+    transaction.on_commit(delete)
 
 
 def with_own_files(document: dict) -> dict:
     """`document` with every uploaded file it shows replaced by a copy.
 
     Uploads belong to a member, who may delete them; a template must keep its pictures for everybody.
+    shortcut: a font a member uploaded stays theirs, and others get the editor's "not available" notice;
+    copy fonts too if clubs use ones that are not in the catalogue (`sync_fonts`).
     """
     prefix = default_storage.url(UPLOADS)
     copies: dict[str, str] = {}
@@ -85,21 +102,28 @@ def _remember_origin(design: Design, template: ClubTemplate) -> None:
 
 
 @transaction.atomic
-def create_template(user, *, title: str, is_private: bool, source: Design | ClubTemplate | dict):
-    template = ClubTemplate(title=title, is_private=is_private, created_by=user)
-    if isinstance(source, dict):
-        _fill(template, source, None)
-    else:
-        _fill(template, source.document, source.thumbnail)
-    if isinstance(source, Design):
-        _remember_origin(source, template)
-    return template
+def create_template(
+    user,
+    *,
+    title: str,
+    is_private: bool,
+    design: Design | None = None,
+    document: dict | None = None,
+    template: ClubTemplate | None = None,
+) -> ClubTemplate:
+    """From a design, a document or another template; `document` wins over what the design has stored."""
+    source = design or template
+    made = ClubTemplate(title=title, is_private=is_private, created_by=user)
+    _fill(made, document or source.document, source.thumbnail if source else None)
+    if design:
+        _remember_origin(design, made)
+    return made
 
 
 @transaction.atomic
-def update_template(template: ClubTemplate, design: Design) -> ClubTemplate:
+def update_template(template: ClubTemplate, design: Design, document: dict | None = None) -> ClubTemplate:
     """The template takes the design's content; designs already made from it stay as they are."""
-    _fill(template, design.document, design.thumbnail)
+    _fill(template, document or design.document, design.thumbnail)
     _remember_origin(design, template)
     return template
 

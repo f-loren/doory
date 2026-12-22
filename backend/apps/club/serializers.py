@@ -5,8 +5,6 @@ from apps.designs.serializers import DocumentField, TitleField
 
 from .models import ClubTemplate
 
-SOURCES = ("design", "document", "template")
-
 
 class ClubTemplateSerializer(serializers.ModelSerializer):
     thumbnail_url = serializers.SerializerMethodField()
@@ -61,7 +59,10 @@ class VisibleTemplateField(serializers.PrimaryKeyRelatedField):
 
 
 class ClubTemplateCreateSerializer(serializers.Serializer):
-    """A template made from one of the member's designs, from a document, or from another template."""
+    """A template made from one of the member's designs, from a document, or from another template.
+
+    The editor sends its design and the document on screen, maybe newer than what the design has stored.
+    """
 
     title = TitleField()
     is_private = serializers.BooleanField(default=False)
@@ -70,12 +71,17 @@ class ClubTemplateCreateSerializer(serializers.Serializer):
     template = VisibleTemplateField(required=False)
 
     def validate(self, attrs):
-        given = [attrs.pop(name) for name in SOURCES if name in attrs]
-        if len(given) != 1:
-            raise serializers.ValidationError("Send one of `design`, `document` or `template`.")
-        return {**attrs, "source": given[0]}
+        if ("template" in attrs) == ("design" in attrs or "document" in attrs):
+            raise serializers.ValidationError("Send `design`, `document` or both, or else `template`.")
+        return attrs
 
 
 class ClubTemplateUpdateSerializer(serializers.Serializer):
     design = OwnDesignField(required=False)
+    document = DocumentField(required=False)
     is_removed = serializers.BooleanField(required=False)
+
+    def validate(self, attrs):
+        if "document" in attrs and "design" not in attrs:
+            raise serializers.ValidationError("Send the `design` the `document` belongs to.")
+        return attrs

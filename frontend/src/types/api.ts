@@ -448,7 +448,7 @@ export interface ClubTemplateOrigin extends ClubTemplate {
   changed: boolean
 }
 /** A new template, made from one of the member's designs, from a document or from another template. */
-export type ClubTemplateInput = { title: string; is_private: boolean } & ({ design: string } | { document: DoryDocument } | { template: string })
+export type ClubTemplateInput = { title: string; is_private: boolean } & ({ design: string; document?: DoryDocument } | { document: DoryDocument } | { template: string })
 export interface TemplateQuery {
   category?: string
   q?: string

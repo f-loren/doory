@@ -73,7 +73,7 @@ class ClubTemplateDetailView(ClubView):
         visible = ClubTemplate.visible_to(request.user).select_for_update(of=("self",))
         template = get_object_or_404(visible, pk=pk)
         if "design" in data:
-            services.update_template(template, data["design"])
+            services.update_template(template, data["design"], data.get("document"))
         if "is_removed" in data:
             template.is_removed = data["is_removed"]
             ClubTemplate.objects.filter(pk=template.pk).update(is_removed=template.is_removed)

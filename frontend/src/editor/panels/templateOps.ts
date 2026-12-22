@@ -15,15 +15,22 @@ import { type PageSize, isUniform, normalizeSizes, sameSize } from '../engine/pa
  * `replace`: the first template page takes the place of the active page and is scaled to its size.
  * `replace-resize`: the same, and the page takes the template's size.
  * `add`: the first template page becomes a new page after the active one, at its own size.
- * `add-all`: every template page does; in a design that is still empty they take the place of its blank pages.
+ * `add-all`: every template page does.
+ * `start`: the same, in place of the one blank page a new design has (see `isBlank`).
  */
-export type TemplateMode = 'replace' | 'replace-resize' | 'add' | 'add-all'
+export type TemplateMode = 'replace' | 'replace-resize' | 'add' | 'add-all' | 'start'
 
 export interface TemplateApplication {
   doc: DoryDocument
   activePageId: string
   /** Pages that are new in the design (0 when a page was replaced). */
   added: number
+}
+
+/** A design nothing has been done to yet: one white page. */
+export const isBlank = (doc: DoryDocument): boolean => {
+  const [page, ...rest] = doc.pages
+  return rest.length === 0 && page.objects.length === 0 && page.background.type === 'solid' && page.background.color.toLowerCase() === '#ffffff'
 }
 
 const hasContent = (doc: DoryDocument): boolean => doc.pages.some((p) => p.objects.length > 0)
@@ -103,7 +110,7 @@ export function applyTemplate(doc: DoryDocument, activePageId: string, template:
     return { doc: normalizeSizes({ ...doc, pages }), activePageId: current.id, added: 0 }
   }
 
-  const blank = mode === 'add-all' && !hasContent(doc)
+  const blank = mode === 'start' && isBlank(doc)
   const room = MAX_PAGES - (blank ? 0 : doc.pages.length)
   const pages = ownSizeTemplatePages(template)
   const incoming = (mode === 'add' ? pages.slice(0, 1) : pages).slice(0, Math.max(0, room))

@@ -5,6 +5,7 @@ from io import BytesIO
 import pytest
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
+from django.urls import reverse
 from django.utils import timezone
 from PIL import Image
 from rest_framework.test import APIClient
@@ -104,9 +105,7 @@ def test_nobody_can_save_somebody_elses_design(anna, bruno):
 
 
 def test_one_source_and_a_valid_document(anna):
-    design = str(design_of(anna).pk)
     assert save(anna).status_code == 400
-    assert save(anna, design=design, document=document()).status_code == 400
     assert save(anna, document={"pages": []}).status_code == 400
     assert save(anna, document=document({"id": "a", "type": "image", "src": "idb://x"})).status_code == 400
     assert save(anna, document=document()).status_code == 201
@@ -195,3 +194,66 @@ def test_updating_replaces_the_thumbnail(anna, django_capture_on_commit_callback
         updated = anna.patch(f"{URL}{made['id']}/", {"design": design}, format="json").json()
     assert updated["thumbnail_url"] != made["thumbnail_url"]
     assert len(default_storage.listdir("club/thumbs")[1]) == 1
+
+
+def test_the_document_on_screen_wins_over_the_stored_one(anna, bruno):
+    design = design_of(anna)
+    newer = document({"id": "t", "type": "textbox", "text": "Appena scritto"})
+    made = save(anna, design=str(design.id), document=newer)
+    assert made.status_code == 201, made.json()
+    assert "Appena scritto" in str(anna.get(f"{URL}{made.json()['id']}/").json()["document"])
+    assert anna.get(ORIGIN, {"design": str(design.id)}).json()["id"] == made.json()["id"]
+
+    newest = document({"id": "t", "type": "textbox", "text": "Corretto"})
+    detail = f"{URL}{made.json()['id']}/"
+    assert (
+        anna.patch(detail, {"design": str(design.id), "document": newest}, format="json").status_code == 200
+    )
+    assert "Corretto" in str(bruno.get(detail).json()["document"])
+    assert anna.patch(detail, {"document": newest}, format="json").status_code == 400
+    assert save(anna, design=str(design.id), template=made.json()["id"]).status_code == 400
+
+
+def test_every_update_gives_the_thumbnail_a_new_address(anna, django_capture_on_commit_callbacks):
+    design = design_of(anna)
+    made = save(anna, design=str(design.id)).json()
+    seen = [made["thumbnail_url"]]
+    for _ in range(3):
+        with django_capture_on_commit_callbacks(execute=True):
+            answer = anna.patch(f"{URL}{made['id']}/", {"design": str(design.id)}, format="json")
+        seen.append(answer.json()["thumbnail_url"])
+    assert len(set(seen)) == 4
+    template = ClubTemplate.objects.get(pk=made["id"])
+    assert default_storage.exists(template.thumbnail.name)
+    assert len(default_storage.listdir("club/thumbs")[1]) == 1
+
+
+def test_pictures_of_private_templates_leave_with_the_account(anna, django_capture_on_commit_callbacks):
+    def with_photo(color):
+        asset = create_asset(anna.user, picture(color), name="foto.png")
+        return document({"id": "i", "type": "image", "src": asset.file.url})
+
+    shared, private = with_photo("green"), with_photo("blue")
+    assert save(anna, document=shared).status_code == 201
+    assert save(anna, document=shared, is_private=True).status_code == 201
+    assert save(anna, document=private, is_private=True).status_code == 201
+    assert len(default_storage.listdir("club/files")[1]) == 2
+    with django_capture_on_commit_callbacks(execute=True):
+        anna.user.delete()
+    [kept] = default_storage.listdir("club/files")[1]
+    assert kept in str(ClubTemplate.objects.get().document)
+
+
+def test_an_odd_picture_address_is_left_alone(anna):
+    odd = document({"id": "i", "type": "image", "src": "/media/assets/%00.png"})
+    assert save(anna, document=odd).status_code == 201
+
+
+def test_the_admin_does_not_date_the_content(anna, admin_client):
+    template = ClubTemplate.objects.get(pk=save(anna, document=document()).json()["id"])
+    page = reverse("admin:club_clubtemplate_change", args=[template.pk])
+    answer = admin_client.post(page, {"title": "Altro nome", "is_removed": "on"})
+    assert answer.status_code == 302
+    changed = ClubTemplate.objects.get(pk=template.pk)
+    assert (changed.title, changed.is_removed) == ("Altro nome", True)
+    assert changed.updated_at == template.updated_at

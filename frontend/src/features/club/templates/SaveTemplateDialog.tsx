@@ -7,18 +7,19 @@ import { clubTemplatesApi } from '@/lib/api'
 import { qk } from '@/lib/api/keys'
 import { useSizePresets } from '@/lib/sizePresets'
 import type { DesignSummary } from '@/types/api'
+import type { DoryDocument } from '@/types/document'
 import { Button, Dialog, Input, RadioGroup, Skeleton, Thumbnail, useToast } from '@/ui'
 import styles from './ClubTemplates.module.css'
 
 export interface SaveTemplateDialogProps {
   design: Pick<DesignSummary, 'id' | 'title' | 'width' | 'height' | 'preset' | 'page_count' | 'thumbnail_url'>
-  /** Stores the design as it is now, before the server makes a template from it. Rejects when it could not. */
-  prepare?(): Promise<void>
+  /** The document on screen, when it may be newer than what the design has stored. */
+  current?(): Promise<DoryDocument>
   onClose(): void
 }
 
 /** Saves a design as a template, or updates the template it comes from. */
-export function SaveTemplateDialog({ design, prepare, onClose }: SaveTemplateDialogProps) {
+export function SaveTemplateDialog({ design, current, onClose }: SaveTemplateDialogProps) {
   const { toast } = useToast()
   const client = useQueryClient()
   const catalogue = useSizePresets()
@@ -34,8 +35,8 @@ export function SaveTemplateDialog({ design, prepare, onClose }: SaveTemplateDia
   async function save(): Promise<void> {
     setSaving(true)
     try {
-      await prepare?.()
-      const saved = updating ? await clubTemplatesApi.update(origin.id, design.id) : await clubTemplatesApi.create({ title: name.trim(), is_private: who === 'me', design: design.id })
+      const content = { design: design.id, document: await current?.() }
+      const saved = updating ? await clubTemplatesApi.update(origin.id, content) : await clubTemplatesApi.create({ title: name.trim(), is_private: who === 'me', ...content })
       void client.invalidateQueries({ queryKey: qk.clubTemplates.all })
       toast({ title: updating ? msg('Template updated') : msg('Template saved'), description: saved.title, variant: 'success' })
       onClose()

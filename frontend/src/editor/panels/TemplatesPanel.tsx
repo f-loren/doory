@@ -21,7 +21,7 @@ import ed from '../chrome/ed.module.css'
 import { ClubTemplates } from './ClubTemplates'
 import { type CategoryEntry, CategoryMenu, LibrarySearch } from './library'
 import { splitColumns } from './masonry'
-import { type TemplateMode, applyTemplate, singlePageTemplate } from './templateOps'
+import { type TemplateMode, applyTemplate, isBlank, singlePageTemplate } from './templateOps'
 import stickers from './Sticker.module.css'
 import styles from './Templates.module.css'
 
@@ -186,7 +186,7 @@ export function TemplatesPanel({ close }: { close: () => void }) {
       load: async () => migrateDocument((await clubTemplatesApi.get(tpl.id)).document),
     }
     // A carousel comes in whole when there is nothing in the design yet.
-    if (tpl.page_count > 1 && editor.getDocument().pages.every((p) => p.objects.length === 0)) void apply(choice, 'add-all')
+    if (tpl.page_count > 1 && isBlank(editor.getDocument())) void apply(choice, 'start')
     else pick(choice, el)
   }
 

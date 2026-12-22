@@ -1,3 +1,5 @@
+import uuid
+
 from django.conf import settings
 from django.db import models
 from django.db.models import Q, QuerySet
@@ -6,7 +8,8 @@ from apps.core.models import BaseModel
 
 
 def thumbnail_path(instance, filename):
-    return f"club/thumbs/{instance.id}.webp"
+    # A new name for every picture: browsers keep the old address for weeks, and object storage overwrites.
+    return f"club/thumbs/{instance.id}-{uuid.uuid4().hex[:10]}.webp"
 
 
 class ClubTemplate(BaseModel):

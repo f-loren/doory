@@ -18,5 +18,9 @@ class ClubTemplateAdmin(ModelAdmin):
     def get_queryset(self, request):
         return super().get_queryset(request).filter(is_private=False).defer("document")
 
+    def save_model(self, request, obj, form, change):
+        # Not `save()`, which would date the content: only the title and whether it is removed change here.
+        ClubTemplate.objects.filter(pk=obj.pk).update(title=obj.title, is_removed=obj.is_removed)
+
     def has_add_permission(self, request):
         return False
