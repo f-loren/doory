@@ -6,15 +6,18 @@ import { UploadItemRow } from '@/editor/fonts/UploadItemRow'
 import { useFontUploads } from '@/editor/fonts/useFontUploads'
 import { fontsApi } from '@/lib/api'
 import { useRememberFont } from '@/lib/api/hooks'
+import type { FontFamily, UserFontUploadInput, UserFontUploadOptions } from '@/types/api'
 import { Button, Dialog, IconButton, Input } from '@/ui'
 import styles from '@/editor/fonts/UploadFontDialog.module.css'
 
 const ACCEPT = `${FONT_EXTENSIONS.map((e) => `.${e}`).join(',')},font/*`
 
-function Content({ onClose }: { onClose(): void }) {
+type UploadFont = (input: UserFontUploadInput, options?: UserFontUploadOptions) => Promise<FontFamily>
+
+function Content({ onClose, upload = fontsApi.upload }: { onClose(): void; upload?: UploadFont }) {
   const remember = useRememberFont()
   const uploads = useFontUploads(async (data, options) => {
-    const family = await fontsApi.upload(data, options)
+    const family = await upload(data, options)
     remember(family)
     return family
   })
@@ -148,6 +151,6 @@ function Content({ onClose }: { onClose(): void }) {
 }
 
 /** Upload fonts from the dashboard: the same dialog flow as in the editor, in the dashboard's components. */
-export function UploadFontsDialog({ open, onClose }: { open: boolean; onClose(): void }) {
-  return open ? <Content onClose={onClose} /> : null
+export function UploadFontsDialog({ open, onClose, upload }: { open: boolean; onClose(): void; upload?: UploadFont }) {
+  return open ? <Content onClose={onClose} upload={upload} /> : null
 }

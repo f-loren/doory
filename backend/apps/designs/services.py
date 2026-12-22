@@ -335,10 +335,8 @@ def restore_version(design_id, version_id, owner) -> Design:
     return design
 
 
-def set_thumbnail(design: Design, uploaded) -> Design:
-    """Validate by decoding, then store a 480 px WebP. The previous file is removed after commit."""
-    if design.trashed_at is not None:
-        raise DesignTrashed()
+def read_thumbnail(uploaded) -> ContentFile:
+    """Validate an uploaded picture by decoding it, and make a 480 px WebP of it."""
     if uploaded.size is not None and uploaded.size > THUMBNAIL_MAX_BYTES:
         raise FileTooLarge("The thumbnail is larger than 2 MB.")
     data = uploaded.read(THUMBNAIL_MAX_BYTES + 1)
@@ -348,12 +346,19 @@ def set_thumbnail(design: Design, uploaded) -> Design:
         processed = process_image_upload(
             BytesIO(data), max_bytes=THUMBNAIL_MAX_BYTES, max_pixels=THUMBNAIL_MAX_PIXELS
         )
-        webp = make_thumbnail(processed.data, THUMBNAIL_SIDE)
+        return ContentFile(make_thumbnail(processed.data, THUMBNAIL_SIDE))
     except ImageError as exc:
         raise InvalidFile(str(exc)) from exc
+
+
+def set_thumbnail(design: Design, uploaded) -> Design:
+    """Store the picture; the previous file is removed after commit."""
+    if design.trashed_at is not None:
+        raise DesignTrashed()
+    webp = read_thumbnail(uploaded)
     with transaction.atomic():
         previous = design.thumbnail.name
-        design.thumbnail.save(f"{design.id}.webp", ContentFile(webp), save=False)
+        design.thumbnail.save(f"{design.id}.webp", webp, save=False)
         design.save(update_fields=["thumbnail"])
         delete_files_on_commit(design.thumbnail.storage, [previous])
     return design

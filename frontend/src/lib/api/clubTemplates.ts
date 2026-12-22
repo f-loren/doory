@@ -10,6 +10,12 @@ export const clubTemplatesApi = {
   create: (input: ClubTemplateInput) => http.post<ClubTemplate>('/club-templates/', { json: input }),
   /** The template takes the content of a design; designs already made from it stay as they are. */
   update: (id: string, content: { design: string; document?: DoryDocument }) => http.patch<ClubTemplate>(`/club-templates/${id}/`, { json: content }),
+  /** A picture for a template made from a document alone; one made from a design has the design's. */
+  uploadThumbnail: (id: string, image: Blob) => {
+    const form = new FormData()
+    form.append('image', image, image.type === 'image/png' ? 'thumbnail.png' : 'thumbnail.webp')
+    return http.put<ClubTemplate>(`/club-templates/${id}/thumbnail/`, { form })
+  },
   setRemoved: (id: string, removed: boolean) => http.patch<ClubTemplate>(`/club-templates/${id}/`, { json: { is_removed: removed } }),
   /** A new design of this member, started from the template. */
   use: (id: string) => http.post<DesignSummary>(`/club-templates/${id}/use/`),

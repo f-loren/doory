@@ -4,14 +4,17 @@ from django.conf import settings
 from django.db import transaction
 from django.http import Http404
 from django.shortcuts import get_object_or_404
-from drf_spectacular.utils import OpenApiParameter, extend_schema
-from rest_framework import status
+from drf_spectacular.utils import OpenApiParameter, extend_schema, inline_serializer
+from rest_framework import serializers, status
+from rest_framework.parsers import MultiPartParser
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.assets.uploads import reject_oversize_request
 from apps.designs.parsers import DesignJSONParser
 from apps.designs.serializers import DesignSummarySerializer
+from apps.designs.services import THUMBNAIL_MAX_BYTES
 
 from . import services
 from .models import ClubTemplate, TemplateOrigin
@@ -86,6 +89,29 @@ class ClubTemplateUseView(ClubView):
         template = get_object_or_404(ClubTemplate.visible_to(request.user), pk=pk)
         design = services.use_template(request.user, template)
         return Response(DesignSummarySerializer(design).data, status=status.HTTP_201_CREATED)
+
+
+class ClubTemplateThumbnailView(ClubView):
+    parser_classes = [MultiPartParser]
+
+    @extend_schema(
+        request={
+            "multipart/form-data": inline_serializer(
+                "ClubTemplateThumbnailUpload", {"image": serializers.ImageField()}
+            )
+        },
+        responses=ClubTemplateSerializer,
+        tags=TAGS,
+    )
+    @transaction.atomic
+    def put(self, request, pk: UUID):
+        visible = ClubTemplate.visible_to(request.user).select_for_update(of=("self",))
+        template = get_object_or_404(visible, pk=pk)
+        reject_oversize_request(request, THUMBNAIL_MAX_BYTES)
+        image = request.data.get("image")
+        if image is None or not hasattr(image, "read"):
+            raise serializers.ValidationError({"image": ["Upload the thumbnail as the `image` file field."]})
+        return self.reply(services.set_thumbnail(template, image))
 
 
 class ClubTemplateOriginView(ClubView):

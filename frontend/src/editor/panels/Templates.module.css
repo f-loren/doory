@@ -98,6 +98,14 @@
 .skel {
   border-radius: 10px;
 }
+.import {
+  width: 100%;
+  min-height: 40px;
+  margin-bottom: 10px;
+  border: 1px solid var(--ed-border);
+  background: var(--ed-surface);
+  color: var(--ed-text);
+}
 
 /* A club's instance: its own templates first, the ones that come with Doory folded away. */
 .clubScroll {

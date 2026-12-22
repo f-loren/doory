@@ -30,13 +30,16 @@ export function isInlineSrc(src: string): boolean {
   return src.startsWith('data:') || src.startsWith('blob:')
 }
 
+/** The part of the adapter that stores files and finds them again. */
+type AssetStore = Pick<EditorAdapter, 'uploadAsset' | 'resolveSrc'>
+
 export class AssetManager {
   private readonly resolved = new Map<string, Promise<string>>()
   private readonly uploaded = new Map<string, Promise<AssetRef>>()
 
-  constructor(private adapter: EditorAdapter) {}
+  constructor(private adapter: AssetStore) {}
 
-  setAdapter(adapter: EditorAdapter): void {
+  setAdapter(adapter: AssetStore): void {
     this.adapter = adapter
     this.resolved.clear()
   }
