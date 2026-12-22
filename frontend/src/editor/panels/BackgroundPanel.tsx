@@ -11,6 +11,7 @@ import { ColorButton } from '../ui/ColorButton'
 import { Segmented } from '../ui/Segmented'
 import { GRADIENT_PRESETS, palettes } from '../ui/swatches'
 import { loadable } from '../ui/loadable'
+import { useLibraryLabel } from '../hooks/useLibraryLabel'
 import { useResolvedSrc } from '../hooks/useResolvedSrc'
 import ed from '../chrome/ed.module.css'
 import { backgroundFill, fillToBackground } from './backgroundFill'
@@ -44,6 +45,7 @@ export function BackgroundPanel() {
   const [ink, setInk] = useState('#7a64e0')
   const [paper, setPaper] = useState('#ffffff')
   const hasStock = editor.adapter.services.stock !== null
+  const library = useLibraryLabel(editor.adapter.services.stock)
   const [stockOpen, setStockOpen] = useState(false)
   const size = editor.pageSizeOf(page.id)
   const tile = tileSize(size.width, size.height)
@@ -105,7 +107,7 @@ export function BackgroundPanel() {
         </Button>
         {hasStock ? (
           <Button variant="soft" icon={<Search size={18} />} aria-expanded={stockOpen} data-testid="bg-stock-toggle" onClick={() => setStockOpen((v) => !v)}>
-            {t.imageDrawer.stock}
+            {library ?? t.imageDrawer.stock}
           </Button>
         ) : null}
         {hasStock && stockOpen ? (

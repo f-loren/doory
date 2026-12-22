@@ -108,16 +108,11 @@
   font: 500 11.5px / 1.3 var(--font-sans);
 }
 .star {
-  position: absolute;
-  top: 8px;
-  right: 8px;
+  margin-top: 2px;
   color: var(--selection-color);
   font: 800 10px / 1 var(--font-sans);
   letter-spacing: 0.04em;
   text-transform: uppercase;
-}
-.purpose:has(.star) .purposeText {
-  padding-right: 56px;
 }
 
 /* Formats */
@@ -643,6 +638,12 @@
     grid-template-columns: minmax(0, 1fr);
   }
   .dragHint {
+    display: none;
+  }
+}
+@media (max-width: 640px) {
+  /* The preview is a thumbnail here: the two labels would cover each other. */
+  .tagLeft {
     display: none;
   }
 }

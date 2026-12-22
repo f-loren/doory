@@ -33,6 +33,15 @@
   font-weight: 600;
 }
 
+.heroLinks button {
+  color: var(--color-brand-strong);
+}
+
+.heroLinks button:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 .bunny {
   position: absolute;
   right: 1.5rem;
@@ -78,10 +87,6 @@
   transition:
     border-color var(--duration-fast) var(--ease-out),
     background var(--duration-fast) var(--ease-out);
-}
-
-.chip[data-editorial='true'] {
-  border-color: var(--color-border-strong);
 }
 
 .allSizes {

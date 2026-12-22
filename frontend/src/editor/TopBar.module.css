@@ -153,8 +153,13 @@
 
 /* Phones: the title gives its room to the history and the actions; File > Rename still changes it. */
 @media (max-width: 479px) {
-  .bar[data-narrow] .title {
+  .bar[data-narrow] .title,
+  .bar[data-narrow] .chevron {
     display: none;
+  }
+  .bar[data-narrow] .left,
+  .bar[data-narrow] .right {
+    gap: var(--space-1);
   }
 }
 

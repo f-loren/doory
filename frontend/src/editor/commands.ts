@@ -9,6 +9,7 @@
 import type { ReactNode } from 'react'
 import type { EditorEngine } from './engine/editor'
 import { Registry } from './engine/registry'
+import { stillsOnly } from './stillsOnly'
 import type { EditorState } from './store/editorStore'
 
 export interface CommandContext {
@@ -33,6 +34,8 @@ export interface Command {
   displayOnly?: boolean
   /** Also fire while a text field or text object is being edited (undo/redo, bold…). */
   whileEditing?: boolean
+  /** About motion or speaker notes: not there on an instance for still graphics (see stillsOnly.ts). */
+  motion?: boolean
 }
 
 export const commands = new Registry<Command>()
@@ -43,6 +46,7 @@ export function registerCommand(command: Command): () => void {
 
 export function isCommandEnabled(command: Command, ctx: CommandContext): boolean {
   if (ctx.state.readOnly && !command.id.startsWith('view.') && !command.id.startsWith('file.')) return false
+  if (command.motion && stillsOnly(ctx.editor)) return false
   return command.enabled ? command.enabled(ctx) : true
 }
 

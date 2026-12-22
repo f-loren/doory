@@ -893,6 +893,20 @@ describe('Download dialog: FrameClub editorial blocks & odd A5 warning', () => {
     expect(ctx.engine.state.doc.pages[0].objects).toHaveLength(3)
   })
 
+  it('opens More settings on the club’s instance when the remembered size does not fit this page', () => {
+    saveLastExport({ formatId: 'png', options: { ...DEFAULT_EXPORT_OPTIONS, size: '3840w' } })
+    const handle = createMemoryAdapter()
+    handle.adapter.saveToClub = vi.fn()
+    const eng = new EditorEngine({ adapter: handle.adapter, document: createBlankDocument(790, 1120), meta: { id: 'x', title: 'X', mode: 'account' }, ephemeral: true })
+    engine = eng
+    render(
+      <EditorProvider engine={eng} portalRoot={document.body}>
+        <DownloadDialog />
+      </EditorProvider>,
+    )
+    expect(within(dialog()).getByRole('alert')).toHaveTextContent(t.dialog.downloadSizeInvalid)
+  })
+
   it('offers Salva in FrameClub when saveToClub is present, defaults A5 to Fanzine and saves', async () => {
     const a5Base = createBlankDocument(559, 794)
     const handle = createMemoryAdapter()
@@ -922,6 +936,11 @@ describe('Download dialog: FrameClub editorial blocks & odd A5 warning', () => {
     const fanzineRadio = screen.getByRole('radio', { name: 'Fanzine' })
     expect(fanzineRadio).toBeChecked()
 
+    // The file's own settings wait under More settings, and there is no video or developer preview.
+    expect(within(dialog()).queryByRole('radio', { name: /Print-quality PDF/ })).toBeNull()
+    expect(within(dialog()).queryByRole('button', { name: t.dialog.downloadApi })).toBeNull()
+    await more()
+    expect(within(dialog()).queryByRole('radio', { name: /MP4/ })).toBeNull()
     await pick(/Print-quality PDF/)
     await userEvent.click(within(dialog()).getByRole('button', { name: 'Salva in FrameClub' }))
     await waitFor(() => expect(saveToClub).toHaveBeenCalledTimes(1))

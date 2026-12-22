@@ -45,6 +45,16 @@
   font-size: var(--text-xs);
 }
 
+/* The smallest phones: the arrow alone, so the editor's bar fits on one row. */
+@media (max-width: 374px) {
+  .editor {
+    padding: 0 var(--space-2);
+  }
+  .editor span {
+    display: none;
+  }
+}
+
 @media (min-width: 900px) {
   .dashboard {
     min-height: 36px;

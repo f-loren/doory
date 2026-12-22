@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { useEditor } from '../context'
-import { TEXT_PRESETS, createTextbox } from '../engine/objects/factories'
+import { TEXT_PRESETS, type TextPreset, createTextbox } from '../engine/objects/factories'
+import { brandText } from '../engine/text/brandText'
 import { fontStack, primaryFamily } from '../engine/text/fontStack'
 import type { PanelProps } from '../panels/registry'
 import { t } from '../strings'
@@ -18,7 +19,7 @@ export function TextDrawer({ close }: PanelProps) {
 
   // The cards preview the fonts they insert.
   useEffect(() => {
-    for (const spec of Object.values(TEXT_PRESETS)) void editor.fonts.load(primaryFamily(spec.font), spec.weight)
+    for (const [preset, spec] of Object.entries(TEXT_PRESETS)) void editor.fonts.load(primaryFamily(brandText(preset as TextPreset).fontFamily ?? spec.font), spec.weight)
     for (const p of PAIRINGS) {
       void editor.fonts.load(p.heading.family, p.heading.weight)
       void editor.fonts.load(p.body.family, p.body.weight)
@@ -52,17 +53,17 @@ export function TextDrawer({ close }: PanelProps) {
       <p className={ed.sectionTitle}>{t.drawers.addText}</p>
       <button type="button" className={ed.presetBtn} data-testid="text-preset-heading" onClick={() => add('heading')}>
         <span className={ed.presetLabel}>{t.drawers.heading}</span>
-        <span className={ed.presetHeading} style={{ fontFamily: TEXT_PRESETS.heading.font }}>
+        <span className={ed.presetHeading} style={{ fontFamily: brandText('heading').fontFamily ?? TEXT_PRESETS.heading.font }}>
           {t.drawers.addHeading}
         </span>
       </button>
       <button type="button" className={ed.presetBtn} data-testid="text-preset-subheading" onClick={() => add('subheading')}>
         <span className={ed.presetLabel}>{t.drawers.subheading}</span>
-        <span className={ed.presetSub}>{t.drawers.addSubheading}</span>
+        <span className={ed.presetSub} style={{ fontFamily: brandText('subheading').fontFamily }}>{t.drawers.addSubheading}</span>
       </button>
       <button type="button" className={ed.presetBtn} data-testid="text-preset-body" onClick={() => add('body')}>
         <span className={ed.presetLabel}>{t.drawers.body}</span>
-        <span className={ed.presetBody}>{t.drawers.addBody}</span>
+        <span className={ed.presetBody} style={{ fontFamily: brandText('body').fontFamily }}>{t.drawers.addBody}</span>
       </button>
 
       <p className={ed.sectionTitle}>{t.drawers.curvedText}</p>

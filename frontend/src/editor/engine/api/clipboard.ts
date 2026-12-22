@@ -7,7 +7,9 @@ import type { EditorEngine } from '../editor'
 import { CLIPBOARD_MIME, type ClipboardPayload, decodeClipboard, encodeClipboard } from '../clipboardFormat'
 import { imageFilesFrom } from '../files'
 import { isLocked } from '../objects/dory'
-import { createTextbox } from '../objects/factories'
+import { TEXT_PRESETS, createTextbox } from '../objects/factories'
+import { brandText } from '../text/brandText'
+import { primaryFamily } from '../text/fontStack'
 import { serializeObject } from '../serialization'
 import { t } from '../../strings'
 import { DUPLICATE_OFFSET } from './arrange'
@@ -135,7 +137,9 @@ export class ClipboardApi {
   private async pasteText(text: string): Promise<void> {
     const page = this.engine.pageSizeOf(this.engine.state.activePageId)
     const clipped = text.slice(0, 5000)
-    const obj = createTextbox(page, { x: page.width / 2, y: page.height / 2 }, { text: clipped, preset: 'body', textAlign: 'left' })
+    const brand = brandText('body', this.engine.getPage(this.engine.state.activePageId)?.background)
+    if (brand.fontFamily) await this.engine.fonts.load(primaryFamily(brand.fontFamily), TEXT_PRESETS.body.weight)
+    const obj = createTextbox(page, { x: page.width / 2, y: page.height / 2 }, { text: clipped, preset: 'body', textAlign: 'left', ...brand })
     await this.engine.insert.add([obj], t.history.pasteText)
   }
 }

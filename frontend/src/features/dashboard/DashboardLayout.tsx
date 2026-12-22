@@ -128,7 +128,8 @@ export default function DashboardLayout() {
           </Link>
           <DashboardSearch key={searchValue} initial={searchValue} />
           <div className={styles.actions}>
-            <CreateMenu />
+            {/* The home page opens with the same sizes. */}
+            {location.pathname === '/dashboard' ? null : <CreateMenu />}
             <AccountMenu />
           </div>
         </header>

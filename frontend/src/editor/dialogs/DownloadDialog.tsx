@@ -18,6 +18,7 @@ import { parseSize } from '../engine/export/size'
 import { formatBytes } from '../engine/export/video/estimate'
 import { zipFilename } from '../engine/export/zip'
 import { getPageSize, sameSize } from '../engine/pageSizes'
+import { stillsOnly } from '../stillsOnly'
 import { t } from '../strings'
 import { Button } from '../ui/Button'
 import { Dialog } from '../ui/Dialog'
@@ -69,11 +70,13 @@ export function DownloadDialog({ props }: { props?: Record<string, unknown> } = 
   const editor = useEditor()
   useLocale()
   const allFormats = useSyncExternalStore(exportFormats.subscribe, exportFormats.getSnapshot)
-  const formats = allFormats.filter((f) => !f.available || f.available(editor))
+  // The club's dialog: the use, the folder and two buttons; everything else waits under "More settings".
+  const short = stillsOnly(editor)
+  const formats = allFormats.filter((f) => (!f.available || f.available(editor)) && !(short && f.controls.video))
   const doc = useEditorState((s) => s.doc)
   const catalogue = useSizePresets()
   const preset = useMemo(() => designPreset(editor), [editor, catalogue, doc]) // eslint-disable-line react-hooks/exhaustive-deps
-  const purposes = purposesFor(editor, preset)
+  const purposes = purposesFor(editor, preset).filter((p) => formats.some((f) => f.id === p.formatId))
   // `openDialog('download', { format: 'mp4' })` starts on that format (the Share menu's "Video").
   const [start] = useState(() => startingPoint(editor, props?.format, purposes))
   const [formatId, setFormatId] = useState(() => (formats.some((f) => f.id === start.formatId) ? start.formatId : (formats[0]?.id ?? 'png')))
@@ -142,6 +145,7 @@ export function DownloadDialog({ props }: { props?: Record<string, unknown> } = 
   const sizeText = options.size ?? `${options.scale}x`
   const typed = parseSize(sizeText, size.width, size.height)
   const sizeValid = !raster || (typed !== null && chosen.every((s) => parseSize(sizeText, s.width, s.height) !== null))
+  if (short && !sizeValid && !moreOpen) setMoreOpen(true) // a size this page can't take must be in sight
   const wanted = typed ?? options.scale
   const clamped = !!raster && chosen.some((s) => safeMultiplier(s.width, s.height, pageMultiplier(options, s)) < pageMultiplier(options, s) - 1e-6)
   const multiplier = safeMultiplier(size.width, size.height, wanted)
@@ -327,6 +331,7 @@ export function DownloadDialog({ props }: { props?: Record<string, unknown> } = 
   const summaryLabel = (label: string): string => getLocale() === 'de' ? label : label.toLowerCase()
   const moreSummary = [scope === 'all' ? summaryLabel(t.dialog.downloadAllPages) : scope === 'current' ? summaryLabel(t.dialog.downloadCurrentPage) : range || summaryLabel(t.dialog.downloadRange), nameStyle === 'simple' ? summaryLabel(t.dialog.downloadNamesSimple) : summaryLabel(t.dialog.downloadNamesStructured)]
   if (raster && options.transparent && hasAlpha(raster)) moreSummary.push(summaryLabel(t.dialog.downloadTransparent))
+  if (short && format) moreSummary.unshift(format.label)
 
   const summary = (): ReactNode => {
     if (!format) return null
@@ -390,6 +395,64 @@ export function DownloadDialog({ props }: { props?: Record<string, unknown> } = 
   const otherFormats = formats.filter((f) => !f.controls.optimize)
   const downloadLabel = busy ? t.dialog.downloadWorking : zipped ? t.dialog.downloadNFiles(files) : t.dialog.downloadButton
 
+  const fileControls = (
+    <>
+      <FormatPicker
+        pictures={formats.filter((f) => f.controls.optimize)}
+        others={otherFormats}
+        value={format?.id ?? ''}
+        onChange={pickFormat}
+        sizes={preview.sizes}
+        approximate={preview.approximate}
+        transparent={options.transparent}
+        hint={formatHint()}
+        disabled={videoLocked}
+      />
+      {raster && isLossy(raster) ? (
+        <QualityControl
+          value={quality}
+          preset={options.qualityPreset}
+          onChange={(value: number, stop?: QualityPreset) => patch({ quality: value / 100, qualityPreset: stop, maxBytes: undefined })}
+          maxBytes={options.maxBytes}
+          onMaxBytes={(bytes) => patch({ maxBytes: bytes })}
+          estimate={perPage !== undefined ? t.dialog.downloadPerPageSize(formatBytes(perPage)) : null}
+        />
+      ) : null}
+      {raster === 'png' && serverConverts(editor.adapter, 'png') ? (
+        <section className={dl.section}>
+          <h3 className={dl.label}>{t.dialog.downloadColors}</h3>
+          <Segmented
+            label={t.dialog.downloadColors}
+            value={options.pngColors === 256 ? '256' : 'full'}
+            onChange={(v) => patch({ pngColors: v === '256' ? 256 : 'full' })}
+            options={[
+              { value: 'full', label: t.dialog.downloadColorsFull },
+              { value: '256', label: t.dialog.downloadColorsPalette },
+            ]}
+          />
+        </section>
+      ) : null}
+      {raster ? <SizeField value={sizeText} onChange={(v) => patch({ size: v })} pixels={pixels} mixed={mixed} clamped={clamped} extra={preset ? [`${preset.width}w`] : []} /> : null}
+      {optimizeOffered && raster ? (
+        <OptimizerCard
+          optimizers={optimizers}
+          on={options.optimize === true}
+          onToggle={(on) => patch({ optimize: on, optimizer: options.optimizer ?? optimizers[0]?.id })}
+          value={options.optimizer}
+          onPick={(id) => patch({ optimizer: id })}
+          format={raster}
+          formatLabel={format?.label ?? raster}
+        />
+      ) : null}
+      {preview.note && raster ? (
+        <small className={`${dl.hint} ${dl.warn}`} role="status">
+          <Info size={14} aria-hidden="true" />
+          <span>{preview.note}</span>
+        </small>
+      ) : null}
+    </>
+  )
+
   return (
     <Dialog
       title={t.dialog.downloadTitle}
@@ -404,7 +467,7 @@ export function DownloadDialog({ props }: { props?: Record<string, unknown> } = 
             <p className={dl.summary} data-testid="download-summary">
               {summary()}
             </p>
-            {apiCallable ? (
+            {apiCallable && !short ? (
               <Button variant="ghost" size="sm" icon={<Code size={16} />} pressed={apiOpen} aria-expanded={apiOpen} onClick={() => setApiOpen((o) => !o)}>
                 {t.dialog.downloadApi}
               </Button>
@@ -433,63 +496,7 @@ export function DownloadDialog({ props }: { props?: Record<string, unknown> } = 
           <PurposeCards purposes={purposes} value={purpose} onPick={pickPurpose} />
         </fieldset>
 
-        <FormatPicker
-          pictures={formats.filter((f) => f.controls.optimize)}
-          others={otherFormats}
-          value={format?.id ?? ''}
-          onChange={pickFormat}
-          sizes={preview.sizes}
-          approximate={preview.approximate}
-          transparent={options.transparent}
-          hint={formatHint()}
-          disabled={videoLocked}
-        />
-
-        {raster && isLossy(raster) ? (
-          <QualityControl
-            value={quality}
-            preset={options.qualityPreset}
-            onChange={(value: number, stop?: QualityPreset) => patch({ quality: value / 100, qualityPreset: stop, maxBytes: undefined })}
-            maxBytes={options.maxBytes}
-            onMaxBytes={(bytes) => patch({ maxBytes: bytes })}
-            estimate={perPage !== undefined ? t.dialog.downloadPerPageSize(formatBytes(perPage)) : null}
-          />
-        ) : null}
-
-        {raster === 'png' && serverConverts(editor.adapter, 'png') ? (
-          <section className={dl.section}>
-            <h3 className={dl.label}>{t.dialog.downloadColors}</h3>
-            <Segmented
-              label={t.dialog.downloadColors}
-              value={options.pngColors === 256 ? '256' : 'full'}
-              onChange={(v) => patch({ pngColors: v === '256' ? 256 : 'full' })}
-              options={[
-                { value: 'full', label: t.dialog.downloadColorsFull },
-                { value: '256', label: t.dialog.downloadColorsPalette },
-              ]}
-            />
-          </section>
-        ) : null}
-
-        {raster ? <SizeField value={sizeText} onChange={(v) => patch({ size: v })} pixels={pixels} mixed={mixed} clamped={clamped} extra={preset ? [`${preset.width}w`] : []} /> : null}
-
-        {optimizeOffered && raster ? (
-          <OptimizerCard
-            optimizers={optimizers}
-            on={options.optimize === true}
-            onToggle={(on) => patch({ optimize: on, optimizer: options.optimizer ?? optimizers[0]?.id })}
-            value={options.optimizer}
-            onPick={(id) => patch({ optimizer: id })}
-            format={raster}
-            formatLabel={format?.label ?? raster}
-          />
-        ) : null}
-        {preview.note && raster ? (
-          <small className={`${dl.hint} ${dl.warn}`} role="status">
-            <Info size={14} aria-hidden="true" />
-            <span>{preview.note}</span>
-          </small>
-        ) : null}
+        {short ? null : fileControls}
 
         {printing ? (
           <>
@@ -547,6 +554,7 @@ export function DownloadDialog({ props }: { props?: Record<string, unknown> } = 
 
         <div inert={videoLocked} style={videoLocked ? { opacity: 0.6 } : undefined}>
           <MoreSettings open={moreOpen} onToggle={() => setMoreOpen((o) => !o)} summary={moreSummary.join(', ')}>
+            {short ? fileControls : null}
             <div className={styles.field}>
               <span>{t.dialog.downloadPages}</span>
               <Segmented

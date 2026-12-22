@@ -14,6 +14,8 @@ import styles from './Drawers.module.css'
 
 const STOCK_TAB_KEY = 'doory.stock.tab'
 const ALL = 'all'
+/** The self-hosted library: an empty search lists its newest photos. */
+const LIBRARY = 'library'
 
 /** Which source tab to open: the one used last in this browser when it is still offered, else the server's default. */
 function initialSource(info: StockProviders): string {
@@ -81,7 +83,7 @@ export function StockTab({ close, onPick }: PanelProps & { onPick?: (ref: AssetR
       const cursor = source === ALL && current() ? cursors.current.pages.get(page) : undefined
       setFailure(null)
       try {
-        const res = await stock.search(q || 'nature', cursor ?? page, source || undefined)
+        const res = await stock.search(q || (source === LIBRARY ? '' : 'nature'), cursor ?? page, source || undefined)
         if (!current()) return { count: 0, next: null, previous: null, results: [] } // dropped by useAsyncList
         if (typeof res.next_page === 'string') cursors.current.pages.set(page + 1, res.next_page)
         const skipped = res.skipped ?? []
@@ -96,6 +98,7 @@ export function StockTab({ close, onPick }: PanelProps & { onPick?: (ref: AssetR
     stock !== null && info !== null,
   )
   const searchId = useId()
+  const searchLabel = source === LIBRARY ? t.imageDrawer.searchLibrary : t.imageDrawer.searchStock
   const observer = useRef<IntersectionObserver | null>(null)
   const { loadMore } = photos
   const canLoadMore = photos.hasMore && !photos.loading && !photos.error && photos.items.length > 0
@@ -149,7 +152,7 @@ export function StockTab({ close, onPick }: PanelProps & { onPick?: (ref: AssetR
       ) : null}
       <label className={styles.search} htmlFor={searchId}>
         {I.search}
-        <input id={searchId} type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t.imageDrawer.searchStock} aria-label={t.imageDrawer.searchStock} data-testid="stock-search" />
+        <input id={searchId} type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={searchLabel} aria-label={searchLabel} data-testid="stock-search" />
       </label>
       {notice.skipped.length > 0 && photos.items.length > 0 ? (
         <p className={styles.note} role="status" data-testid="stock-skipped">

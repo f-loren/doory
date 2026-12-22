@@ -8,6 +8,7 @@ import { pageCentre } from '../drawers/insertAt'
 import { pickFiles } from '../engine/files'
 import { UploadError } from '../engine/assets'
 import { createTextbox, TEXT_PRESETS } from '../engine/objects/factories'
+import { brandText } from '../engine/text/brandText'
 import { fontStack, primaryFamily } from '../engine/text/fontStack'
 import { useResolvedSrc } from '../hooks/useResolvedSrc'
 import { t } from '../strings'
@@ -211,7 +212,7 @@ function Kit({ brand }: { brand: Brand }) {
     const spec = TEXT_PRESETS[role]
     await editor.fonts.load(family, spec.weight)
     const page = editor.pageSizeOf(editor.state.activePageId)
-    const box = createTextbox(page, pageCentre(editor), { preset: role, fontFamily: fontStack(family, 'sans-serif') })
+    const box = createTextbox(page, pageCentre(editor), { preset: role, ...brandText(role, editor.getPage(editor.state.activePageId)?.background), fontFamily: fontStack(family, 'sans-serif') })
     await editor.insert.add([box], t.history.addText, { edit: true })
   }
 

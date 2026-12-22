@@ -21,6 +21,7 @@ import { type PanelDefinition } from './panels/registry'
 import { preloadDialog } from './dialogs/registry'
 import { useVisiblePanels } from './panels/useVisiblePanels'
 import { SaveStatus } from './SaveStatus'
+import { stillsOnly } from './stillsOnly'
 import { t } from './strings'
 import { Menu, type MenuItem } from './ui/Menu'
 import { Tooltip } from './ui/Tooltip'
@@ -164,7 +165,8 @@ function ShareMenu({ onPresent }: { onPresent: () => void }) {
     })
   }
 
-  const presentNotes = commands.get('file.presentNotes')
+  const stills = stillsOnly(editor)
+  const presentNotes = stills ? undefined : commands.get('file.presentNotes')
   const usable = (id: string): boolean => formats.some((f) => f.id === id && (!f.available || f.available(editor)))
   const preset = open ? designPreset(editor) : null
   const suggested = preset ? suggestionFor(editor, preset) : null
@@ -174,8 +176,7 @@ function ShareMenu({ onPresent }: { onPresent: () => void }) {
     const options = id === 'png' ? { ...DEFAULT_EXPORT_OPTIONS, transparent: true } : DEFAULT_EXPORT_OPTIONS
     return [{ id, label: exportFormats.get(id)?.label ?? id, hint: t.topbar.formatHint[id], tile: true, onSelect: () => void quick({ formatId: id, options }) }]
   }
-  const items: MenuItem[] = [
-    ...(canShare ? [{ id: 'share-people', label: t.topbar.shareWithPeople, hint: t.topbar.shareWithPeopleHint, icon: <Users size={16} aria-hidden="true" />, onSelect: share }, { id: 's-share', separator: true }] : []),
+  const downloads: MenuItem[] = [
     { id: 'h-download', label: t.topbar.downloadHeading, heading: true },
     ...(preset && suggested
       ? [
@@ -199,6 +200,11 @@ function ShareMenu({ onPresent }: { onPresent: () => void }) {
     { id: 'more', label: t.topbar.moreDownloadOptions, icon: <SlidersHorizontal size={16} aria-hidden="true" />, shortcut: commands.get('file.download')?.shortcut, onSelect: () => editor.openDialog('download') },
     { id: 'copy', label: t.topbar.copyImage, icon: <Copy size={16} aria-hidden="true" />, onSelect: copy },
     { id: 's-present', separator: true },
+  ]
+  const items: MenuItem[] = [
+    ...(canShare ? [{ id: 'share-people', label: t.topbar.shareWithPeople, hint: t.topbar.shareWithPeopleHint, icon: <Users size={16} aria-hidden="true" />, onSelect: share }, { id: 's-share', separator: true }] : []),
+    // Where Export is the one way out for files, this menu is only for people and presenting.
+    ...(canShare && stills ? [] : downloads),
     { id: 'h-present', label: t.topbar.presentHeading, heading: true },
     { id: 'present', label: t.topbar.presentFull, icon: <Presentation size={16} aria-hidden="true" />, onSelect: onPresent },
     ...(presentNotes ? [{ id: 'present-notes', label: presentNotes.label, icon: presentNotes.icon, onSelect: () => void presentNotes.run(editor) }] : []),
@@ -210,6 +216,7 @@ function ShareMenu({ onPresent }: { onPresent: () => void }) {
         ref={anchor}
         type="button"
         className={`${ed.btn} ${styles.shareSecondary} ${styles.share}`}
+        aria-label={label}
         aria-haspopup="menu"
         aria-expanded={open}
         disabled={busy}
@@ -284,7 +291,8 @@ export function TopBar({ start, end, onTitle, onPresent }: TopBarProps) {
       onSelect: () => c && void c.run(editor),
     }
   }
-  const notesDownloads: MenuItem[] = [cmd('file.notesMarkdown'), cmd('file.notesText')]
+  const stills = stillsOnly(editor)
+  const notesDownloads: MenuItem[] = stills ? [] : [cmd('file.notesMarkdown'), cmd('file.notesText')]
   const fileItems: MenuItem[] = readOnly
     ? [cmd('file.download'), ...notesDownloads]
     : [
@@ -322,8 +330,7 @@ export function TopBar({ start, end, onTitle, onPresent }: TopBarProps) {
           ...(guideCount > 0 ? [{ id: 'clear-guides', label: t.design.clearGuides(guideCount), onSelect: () => editor.pages.setGuides(editor.state.activePageId, []) }] : []),
           { id: 'v1', separator: true },
         ]),
-    { ...cmd('view.notes'), checked: notesOpen },
-    { ...cmd('view.timeline'), checked: timelineOpen },
+    ...(stills ? [] : [{ ...cmd('view.notes'), checked: notesOpen }, { ...cmd('view.timeline'), checked: timelineOpen }]),
     ...(pagesCount >= 2
       ? [
           {
@@ -341,7 +348,7 @@ export function TopBar({ start, end, onTitle, onPresent }: TopBarProps) {
           },
         ]
       : []),
-    cmd('view.playPage'),
+    ...(stills ? [] : [cmd('view.playPage')]),
     { ...cmd('view.highContrast'), checked: highContrast },
     { id: 'v2', separator: true },
     cmd('file.shortcuts'),

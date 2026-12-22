@@ -237,7 +237,7 @@ See [stock-media.md](../integrations/stock-media.md).
 | `LIBRARY_LABEL` | `Library` | Name of the archive's tab |
 | `LIBRARY_ATTRIBUTION` | `Photos from <label>` | Credit line shown under the archive's photos |
 | `CLUB_HOME_URL` | | Optional URL of the parent FrameClub portal shown as a return pill in the dashboard and editor |
-| `CLUB_EXPORT_ENABLED` | `false` | `true`: show "Salva in FrameClub" in Download when `LIBRARY_URL` and `LIBRARY_KEY` are set |
+| `CLUB_EXPORT_ENABLED` | `false` | `true`: show "Salva in FrameClub" in Download when `LIBRARY_URL` and `LIBRARY_KEY` are set. The editor then keeps to still graphics: animation, audio, speaker notes, the timeline, video formats and the API preview are hidden, and the format settings move under "More settings" |
 | `PEXELS_VIDEO_API_KEY` | `PEXELS_API_KEY` | API key for the `pexels_video` provider (stock videos), so clip searches have a quota of their own |
 | `PIXABAY_VIDEO_API_KEY` | `PIXABAY_API_KEY` | API key for the `pixabay_video` provider (stock videos) |
 | `STOCK_VIDEO_PROVIDERS` | `pexels_video,pixabay_video` | Video providers to offer, in tab order. A provider appears only when it has a key and the server [takes video](video.md) |

@@ -36,7 +36,7 @@ function presentWithNotes(editor: EditorEngine): void {
 }
 
 registerCommand(writableMetadata({ id: 'file.present', get label() { return t.cmd.filePresent }, shortcut: 'Shift+P', get group() { return t.cmdGroup.file }, icon: <Presentation size={18} />, run: (e) => e.openDialog('presenter') }))
-registerCommand(writableMetadata({ id: 'file.presentNotes', get label() { return t.cmd.filePresentNotes }, get group() { return t.cmdGroup.file }, icon: <Presentation size={18} />, run: presentWithNotes }))
-registerCommand(writableMetadata({ id: 'view.notes', get label() { return t.cmd.viewNotes }, shortcut: 'Shift+N', get group() { return t.cmdGroup.view }, icon: <StickyNote size={18} />, run: toggleNotes }))
-registerCommand(writableMetadata({ id: 'file.notesMarkdown', get label() { return t.notes.downloadMarkdown }, get group() { return t.cmdGroup.file }, icon: <Download size={18} />, run: (e) => downloadNotes(e, 'markdown') }))
-registerCommand(writableMetadata({ id: 'file.notesText', get label() { return t.notes.downloadText }, get group() { return t.cmdGroup.file }, icon: <Download size={18} />, run: (e) => downloadNotes(e, 'text') }))
+registerCommand(writableMetadata({ id: 'file.presentNotes', motion: true, get label() { return t.cmd.filePresentNotes }, get group() { return t.cmdGroup.file }, icon: <Presentation size={18} />, run: presentWithNotes }))
+registerCommand(writableMetadata({ id: 'view.notes', motion: true, get label() { return t.cmd.viewNotes }, shortcut: 'Shift+N', get group() { return t.cmdGroup.view }, icon: <StickyNote size={18} />, run: toggleNotes }))
+registerCommand(writableMetadata({ id: 'file.notesMarkdown', motion: true, get label() { return t.notes.downloadMarkdown }, get group() { return t.cmdGroup.file }, icon: <Download size={18} />, run: (e) => downloadNotes(e, 'markdown') }))
+registerCommand(writableMetadata({ id: 'file.notesText', motion: true, get label() { return t.notes.downloadText }, get group() { return t.cmdGroup.file }, icon: <Download size={18} />, run: (e) => downloadNotes(e, 'text') }))

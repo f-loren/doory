@@ -10,6 +10,7 @@ import { registerPanel } from '../panels/registry'
 import type { EditorEngine } from '../engine/editor'
 import type { EditorState } from '../store/editorStore'
 import { StickerPanel } from '../panels/StickerPanel'
+import { stillsOnly } from '../stillsOnly'
 import { t } from '../strings'
 import { loadable } from '../ui/loadable'
 import { LazyCommentPins } from '../workspace/CommentPinsLoader'
@@ -45,8 +46,8 @@ export function registerBuiltinPanels(): void {
   registerPanel(writableMetadata({ id: 'elements', get label() { return t.rail.elements }, get title() { return t.stickers.title }, icon: icon(Sticker), order: 70, placement: 'sidebar', component: StickerPanel, requires: editable }))
   registerPanel(writableMetadata({ id: 'templates', get label() { return t.rail.templates }, icon: icon(LayoutTemplate), order: 80, placement: 'sidebar', component: TemplatesPanel, preload: TemplatesPanel.preload, requires: editable }))
   registerPanel(writableMetadata({ id: 'videos', get label() { return t.rail.videos }, icon: icon(Clapperboard), order: 85, placement: 'drawer', component: VideosPanel, preload: VideosPanel.preload, requires: (ctx) => editable(ctx) && !noVideoServer(ctx) }))
-  registerPanel(writableMetadata({ id: 'animate', get label() { return t.rail.animate }, get title() { return t.animation.panel.title }, icon: icon(Sparkles), order: 90, placement: 'sidebar', component: AnimatePanel, preload: AnimatePanel.preload, requires: editable }))
-  registerPanel(writableMetadata({ id: 'audio', get label() { return t.rail.audio }, get title() { return t.audio.title }, icon: icon(Music), order: 95, placement: 'sidebar', component: AudioPanel, preload: AudioPanel.preload, readOnly: true }))
+  registerPanel(writableMetadata({ id: 'animate', get label() { return t.rail.animate }, get title() { return t.animation.panel.title }, icon: icon(Sparkles), order: 90, placement: 'sidebar', component: AnimatePanel, preload: AnimatePanel.preload, requires: (ctx) => editable(ctx) && !stillsOnly(ctx.editor) }))
+  registerPanel(writableMetadata({ id: 'audio', get label() { return t.rail.audio }, get title() { return t.audio.title }, icon: icon(Music), order: 95, placement: 'sidebar', component: AudioPanel, preload: AudioPanel.preload, readOnly: true, requires: ({ editor }) => !stillsOnly(editor) }))
   registerPanel(writableMetadata({
     id: 'comments',
     get label() { return t.rail.comments },

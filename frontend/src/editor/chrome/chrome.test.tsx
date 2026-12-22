@@ -2,6 +2,7 @@ import { act, cleanup, render, screen, waitFor, within } from '@testing-library/
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CONTRAST_KEY, setContrastPreference } from '@/lib/contrast'
+import { commands, isCommandEnabled } from '../commands'
 import '../builtins/commands'
 import '../builtins/panels'
 import '../presenter/commands'
@@ -27,8 +28,9 @@ vi.mock('../engine/export/exporter', async (importOriginal) => ({
   runExport: vi.fn(async () => [{ blob: new Blob(['x']), filename: 'Test.jpg' }]),
 }))
 
-async function mount(mode?: 'guest' | 'shared-view', doc?: DoryDocument, exportProject?: () => Promise<{ blob: Blob; filename: string }>) {
+async function mount(mode?: 'guest' | 'shared-view', doc?: DoryDocument, exportProject?: () => Promise<{ blob: Blob; filename: string }>, prepare?: (engine: EditorEngine) => void) {
   const { engine } = await setupEditor({ mode, doc })
+  prepare?.(engine)
   if (exportProject) engine.adapter.exportProject = exportProject
   await act(async () => {
     render(
@@ -82,6 +84,33 @@ describe('editor chrome', () => {
     expect(names.slice(0, 5)).toEqual([t.rail.image, t.rail.text, t.rail.layers, t.rail.brand, t.rail.shapes])
     expect(names).toEqual(expect.arrayContaining([t.rail.templates, t.rail.animate, t.rail.audio]))
     expect(within(screen.getByTestId('ed-topbar')).queryByRole('button', { name: t.rail.text })).not.toBeInTheDocument()
+  })
+
+  it('leaves motion, sound, notes and the second list of downloads out on the club’s instance', async () => {
+    engine = await mount(undefined, undefined, undefined, (e) => {
+      e.adapter.saveToClub = vi.fn()
+    })
+    const rail = screen.getByRole('navigation', { name: t.chrome.tools })
+    expect(within(rail).queryByRole('button', { name: t.rail.animate })).toBeNull()
+    expect(within(rail).queryByRole('button', { name: t.rail.audio })).toBeNull()
+    expect(within(rail).getByRole('button', { name: t.rail.image })).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: t.topbar.view }))
+    const view = screen.getByRole('menu', { name: t.topbar.view })
+    expect(within(view).queryByText(t.notes.title)).toBeNull()
+    expect(within(view).getByText(t.cmd.viewHighContrast)).toBeInTheDocument()
+    await userEvent.keyboard('{Escape}')
+
+    await userEvent.click(screen.getByRole('button', { name: t.topbar.share }))
+    const share = screen.getByRole('menu', { name: t.topbar.share })
+    expect(within(share).queryByText(t.topbar.downloadHeading)).toBeNull()
+    expect(within(share).getByText(t.topbar.shareWithPeople)).toBeInTheDocument()
+    expect(within(share).getByText(t.topbar.presentFull)).toBeInTheDocument()
+
+    const notes = commands.get('view.notes')!
+    expect(isCommandEnabled(notes, { editor: engine, state: engine.state })).toBe(false)
+    delete engine.adapter.saveToClub
+    expect(isCommandEnabled(notes, { editor: engine, state: engine.state })).toBe(true)
   })
 
   it('keeps a tool open beside the rail while things are added from it, until its entry is pressed again', async () => {
