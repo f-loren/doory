@@ -244,7 +244,7 @@
   overflow-wrap: anywhere;
 }
 
-.credit {
+.section {
   display: grid;
   gap: var(--space-3);
   padding-top: var(--space-4);
@@ -262,7 +262,7 @@
   justify-content: space-between;
 }
 
-.credit h3 {
+.section h3 {
   font-size: var(--text-base);
   font-weight: 600;
 }

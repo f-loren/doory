@@ -22,8 +22,10 @@ export interface FigmaImportDialogProps {
   userFonts: UserFonts
   /** The main button: what importing does here. */
   action: string
+  /** A club's instance: the pages can go among its templates too. */
+  club: boolean
   /** Stores the finished pages; resolves with what went wrong, in words, or with null. */
-  onImport(document: DoryDocument, title: string): Promise<string | null>
+  onImport(document: DoryDocument, title: string, asTemplate: boolean): Promise<string | null>
 }
 
 interface ReadPage extends ImportedPage {
@@ -90,7 +92,7 @@ function withCredit(page: ReadPage, text: string, link: string): DocPage {
  * The window that brings in templates exported from Figma as SVG: first the files, then a look at what of them can be
  * changed. Nothing is stored before the main button: the files are read in the browser.
  */
-export function FigmaImportDialog({ onClose, fonts, userFonts, action, onImport }: FigmaImportDialogProps) {
+export function FigmaImportDialog({ onClose, fonts, userFonts, action, club, onImport }: FigmaImportDialogProps) {
   const [files, setFiles] = useState<File[]>([])
   const [pages, setPages] = useState<ReadPage[]>([])
   const [missing, setMissing] = useState<string[]>([])
@@ -104,6 +106,9 @@ export function FigmaImportDialog({ onClose, fonts, userFonts, action, onImport 
   const [author, setAuthor] = useState('')
   const [link, setLink] = useState('')
   const [writeCredit, setWriteCredit] = useState(true)
+  const [asTemplate, setAsTemplate] = useState(false)
+  /** Of the template; null until it is typed, and then the first file's stands in. */
+  const [name, setName] = useState<string | null>(null)
   const [uploading, setUploading] = useState(false)
   const input = useRef<HTMLInputElement>(null)
   /** Reading that is no longer wanted (the window closed, other files chosen) must not come back. */
@@ -149,6 +154,7 @@ export function FigmaImportDialog({ onClose, fonts, userFonts, action, onImport 
     setCurrent(0)
     setShown('text')
     setAccepted(false)
+    setName(null)
     setProblem(null)
   }
 
@@ -168,7 +174,7 @@ export function FigmaImportDialog({ onClose, fonts, userFonts, action, onImport 
         const page = p !== last || !credit ? p.page : writeCredit ? withCredit(p, credit, link) : { ...p.page, notes: credit }
         return { ...page, name: p.name, ...(p.width === width && p.height === height ? {} : { width: p.width, height: p.height }) }
       }),
-    }, pages[0].name)
+    }, (asTemplate && name?.trim()) || pages[0].name, asTemplate)
     // Without a problem the window is on its way out, and stays as it is until then.
     if (trouble === null) return
     setProblem(trouble)
@@ -368,16 +374,22 @@ export function FigmaImportDialog({ onClose, fonts, userFonts, action, onImport 
             </div>
           ) : null}
           {asksForText ? null : (
-            <section className={styles.credit}>
+            <section className={styles.section}>
               <div>
                 <h3>{msg('Credit required')}</h3>
                 <p className={styles.small}>{msg('Figma’s free templates ask you to name their author. If the template is yours, leave this empty.')}</p>
               </div>
               <Input wrapperClassName={styles.field} label={msg('Author')} value={author} maxLength={120} onChange={(e) => setAuthor(e.target.value)} />
               <Input wrapperClassName={styles.field} label={msg('Link')} value={link} maxLength={300} inputMode="url" onChange={(e) => setLink(e.target.value)} />
-              <Switch className={styles.switch} label={msg('Write the credit on the page')} description={msg('Small, at the bottom of the last one. Turned off, it goes in the notes of the page.')} checked={writeCredit} onChange={(e) => setWriteCredit(e.target.checked)} />
+              <Switch className={styles.switch} label={msg('Write the credit on the page')} description={club ? msg('Small, at the bottom of the last one. Turned off, name the author in the caption yourselves.') : msg('Small, at the bottom of the last one. Turned off, it goes in the notes of the page.')} checked={writeCredit} onChange={(e) => setWriteCredit(e.target.checked)} />
             </section>
           )}
+          {club && !asksForText ? (
+            <div className={styles.section}>
+              <Switch className={styles.switch} label={msg('Save among the club’s templates too')} description={msg('Everyone finds it on the Templates page and starts from a copy.')} checked={asTemplate} onChange={(e) => setAsTemplate(e.target.checked)} />
+              {asTemplate ? <Input wrapperClassName={styles.field} label={msg('Name')} value={name ?? pages[0].name} maxLength={MAX_TITLE} onChange={(e) => setName(e.target.value)} /> : null}
+            </div>
+          ) : null}
         </div>
       </Dialog>
       <UploadFontsDialog

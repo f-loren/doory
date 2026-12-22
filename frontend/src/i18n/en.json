@@ -2871,5 +2871,8 @@
   "app.only you see them, on every device": "only you see them, on every device",
   "app.only yours, {when}": "only yours, {when}",
   "app.{title} (copy)": "{title} (copy)",
-  "app.“{title}” stays as it is": "“{title}” stays as it is"
+  "app.“{title}” stays as it is": "“{title}” stays as it is",
+  "app.Small, at the bottom of the last one. Turned off, name the author in the caption yourselves.": "Small, at the bottom of the last one. Turned off, name the author in the caption yourselves.",
+  "app.Save among the club’s templates too": "Save among the club’s templates too",
+  "app.Everyone finds it on the Templates page and starts from a copy.": "Everyone finds it on the Templates page and starts from a copy."
 }

@@ -2871,5 +2871,8 @@
   "app.only you see them, on every device": "li vedi solo tu, da ogni dispositivo",
   "app.only yours, {when}": "solo tuo, {when}",
   "app.{title} (copy)": "{title} (copia)",
-  "app.“{title}” stays as it is": "«{title}» resta com’è"
+  "app.“{title}” stays as it is": "«{title}» resta com’è",
+  "app.Small, at the bottom of the last one. Turned off, name the author in the caption yourselves.": "In piccolo, in fondo all’ultima. Se lo spegni, citate voi l’autore nella didascalia.",
+  "app.Save among the club’s templates too": "Salva anche fra i modelli del club",
+  "app.Everyone finds it on the Templates page and starts from a copy.": "Lo trovano tutti nella pagina Modelli, e partono da una copia."
 }

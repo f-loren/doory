@@ -1,6 +1,8 @@
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { http, HttpResponse } from 'msw'
 import { createBlankDocument } from '@/lib/document'
+import { server } from '@/test/msw'
 import type { DocObject, DoryDocument } from '@/types/document'
 import { createMemoryAdapter } from '../dev/memoryAdapter'
 import { EditorProvider } from '../EditorProvider'
@@ -16,10 +18,10 @@ const file = (name: string, text: string) => Object.assign(new File([text], name
 
 let engine: EditorEngine
 
-function setup(pages = 1) {
+function setup(pages = 1, club = false) {
   const blank = createBlankDocument(800, 600)
   const document: DoryDocument = { ...blank, pages: Array.from({ length: pages }, (_, i) => ({ ...blank.pages[0], id: `p${i}` })) }
-  engine = new EditorEngine({ adapter: createMemoryAdapter().adapter, document, meta: { id: 'd', title: 'T', mode: 'account' }, ephemeral: true })
+  engine = new EditorEngine({ adapter: { ...createMemoryAdapter().adapter, ...(club ? { saveToClub: vi.fn() } : {}) }, document, meta: { id: 'd', title: 'T', mode: 'account' }, ephemeral: true })
   engine.openDialog('figma-import')
   render(
     <EditorProvider engine={engine} portalRoot={window.document.body}>
@@ -43,6 +45,7 @@ describe('Import from Figma', () => {
     expect(screen.getByRole('dialog')).toHaveFocus()
     expect(screen.getByRole('button', { name: /^Text.*1$/ })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.queryByRole('button', { name: /^Photos/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('switch', { name: /club/ })).not.toBeInTheDocument()
 
     // The first page has no shape: the second is shown, with its shape marked.
     await userEvent.click(screen.getByRole('button', { name: /^Shapes.*1$/ }))
@@ -90,6 +93,49 @@ describe('Import from Figma', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('“b.svg” isn’t an SVG file that Doory can read.')
     await choose(file('a.svg', TITLE))
     expect(await screen.findByRole('dialog', { name: 'What you can edit' })).toBeInTheDocument()
+  })
+
+  it('puts the pages among the club’s templates too, before adding them once', async () => {
+    document.cookie = 'csrftoken=test-token; path=/'
+    vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation((cb) => cb(new Blob(['x'], { type: 'image/webp' })))
+    const sent = vi.fn()
+    const pictures = vi.fn()
+    let down = true
+    server.use(
+      http.post('*/api/v1/club-templates/', async ({ request }) => {
+        if (down) return HttpResponse.json({ error: { code: 'server_error', message: 'Not now.' } }, { status: 500 })
+        sent(await request.json())
+        return HttpResponse.json({ id: 't1' }, { status: 201 })
+      }),
+      http.put('*/api/v1/club-templates/t1/thumbnail/', () => {
+        pictures()
+        return HttpResponse.json({ error: { code: 'invalid_file', message: '' } }, { status: 400 })
+      }),
+    )
+    // A template without its picture is still a template.
+    const complaint = vi.spyOn(console, 'error').mockImplementation(() => {})
+    setup(1, true)
+    await choose(file('Frame 1.svg', TITLE))
+    const box = await screen.findByRole('switch', { name: 'Save among the club’s templates too' })
+    expect(box).not.toBeChecked()
+    await userEvent.click(box)
+    const name = screen.getByLabelText('Name')
+    expect(name).toHaveValue('Frame 1')
+    await userEvent.clear(name)
+    await userEvent.type(name, 'Locandina uscite')
+
+    await add()
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    expect(engine.getDocument().pages).toHaveLength(1)
+
+    down = false
+    await add()
+    await waitFor(() => expect(engine.getDocument().pages).toHaveLength(2))
+    expect(sent).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ title: 'Locandina uscite', is_private: false }))
+    expect(sent.mock.calls[0][0].document.pages).toEqual([expect.objectContaining({ objects: [expect.objectContaining({ text: 'Notte' })] })])
+    expect(pictures).toHaveBeenCalledOnce()
+    expect(complaint).toHaveBeenCalledOnce()
+    vi.restoreAllMocks()
   })
 
   it('leaves the design alone when there is no room for every page', async () => {

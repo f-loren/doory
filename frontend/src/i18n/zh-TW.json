@@ -2871,5 +2871,8 @@
   "app.only you see them, on every device": "僅您可見，可在任何裝置上使用",
   "app.only yours, {when}": "僅您可見，{when}",
   "app.{title} (copy)": "{title}（副本）",
-  "app.“{title}” stays as it is": "「{title}」保持不變"
+  "app.“{title}” stays as it is": "「{title}」保持不變",
+  "app.Small, at the bottom of the last one. Turned off, name the author in the caption yourselves.": "小字，位於最後一頁底部。關閉後，請自行在配文中註明作者。",
+  "app.Save among the club’s templates too": "同時儲存到俱樂部的範本",
+  "app.Everyone finds it on the Templates page and starts from a copy.": "所有人都能在「範本」頁面找到它，並從副本開始。"
 }

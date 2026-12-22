@@ -5,6 +5,7 @@ from io import BytesIO
 import pytest
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
 from django.utils import timezone
 from PIL import Image
@@ -194,6 +195,29 @@ def test_updating_replaces_the_thumbnail(anna, django_capture_on_commit_callback
         updated = anna.patch(f"{URL}{made['id']}/", {"design": design}, format="json").json()
     assert updated["thumbnail_url"] != made["thumbnail_url"]
     assert len(default_storage.listdir("club/thumbs")[1]) == 1
+
+
+def test_a_template_made_from_a_document_gets_a_picture(anna, bruno, django_capture_on_commit_callbacks):
+    made = save(anna, document=document()).json()
+    assert made["thumbnail_url"] is None
+    url = f"{URL}{made['id']}/thumbnail/"
+
+    def send(api, data: bytes, name="image"):
+        file = SimpleUploadedFile("t.webp", data)
+        with django_capture_on_commit_callbacks(execute=True):
+            return api.put(url, {name: file}, format="multipart")
+
+    first = send(anna, picture()).json()
+    assert first["thumbnail_url"]
+    assert first["updated_at"] == made["updated_at"]
+    old = ClubTemplate.objects.get().thumbnail.name
+    assert send(bruno, picture("blue")).json()["thumbnail_url"] != first["thumbnail_url"]
+    assert not default_storage.exists(old)
+
+    assert send(anna, b"not a picture").status_code == 400
+    assert send(anna, picture(), name="other").status_code == 400
+    ClubTemplate.objects.update(is_private=True)
+    assert send(bruno, picture()).status_code == 404
 
 
 def test_the_document_on_screen_wins_over_the_stored_one(anna, bruno):

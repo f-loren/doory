@@ -15,7 +15,7 @@ from django.db import models, transaction
 
 from apps.assets.storage import delete_files, delete_files_on_commit
 from apps.designs.models import Design, DesignVersion
-from apps.designs.services import _thumbnail_copy, create_design
+from apps.designs.services import _thumbnail_copy, create_design, read_thumbnail
 from apps.designs.validators import describe_document
 
 from .models import ClubTemplate, TemplateOrigin
@@ -130,6 +130,16 @@ def update_template(template: ClubTemplate, design: Design, document: dict | Non
     """The template takes the design's content; designs already made from it stay as they are."""
     _fill(template, document or design.document, design.thumbnail)
     _remember_origin(design, template)
+    return template
+
+
+@transaction.atomic
+def set_thumbnail(template: ClubTemplate, uploaded) -> ClubTemplate:
+    """A picture for a template made from a document alone; `updated_at` stays, the content is the same."""
+    previous = template.thumbnail.name
+    template.thumbnail.save(f"{template.id}.webp", read_thumbnail(uploaded), save=False)
+    template.save(update_fields=["thumbnail"])
+    delete_files_on_commit(template.thumbnail.storage, [previous])
     return template
 
 

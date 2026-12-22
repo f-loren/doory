@@ -2871,5 +2871,8 @@
   "app.only you see them, on every device": "nur du siehst sie, auf jedem Gerät",
   "app.only yours, {when}": "nur deine, {when}",
   "app.{title} (copy)": "{title} (Kopie)",
-  "app.“{title}” stays as it is": "„{title}“ bleibt, wie sie ist"
+  "app.“{title}” stays as it is": "„{title}“ bleibt, wie sie ist",
+  "app.Small, at the bottom of the last one. Turned off, name the author in the caption yourselves.": "Klein, unten auf der letzten. Ausgeschaltet nennt ihr den Urheber selbst in der Bildunterschrift.",
+  "app.Save among the club’s templates too": "Auch bei den Vorlagen des Clubs speichern",
+  "app.Everyone finds it on the Templates page and starts from a copy.": "Alle finden sie auf der Seite „Vorlagen“ und beginnen mit einer Kopie."
 }
