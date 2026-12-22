@@ -2735,5 +2735,15 @@
   "app.Manage all {count}": "管理全部 {count} 個",
   "app.Untitled template": "未命名範本",
   "app.Signing in is not available on this site. Ask an administrator for help.": "本站暫不提供登入，請聯絡管理員。",
-  "app.An account with this email address already exists. Ask an administrator to connect it to single sign-on.": "此電子郵件已有帳號。請聯絡管理員將其連結到單一登入。"
+  "app.An account with this email address already exists. Ask an administrator to connect it to single sign-on.": "此電子郵件已有帳號。請聯絡管理員將其連結到單一登入。",
+  "app.Inspo": "靈感",
+  "app.Archive of typographic posters": "字體海報典藏",
+  "app.Visual identities and photography": "視覺識別與攝影",
+  "app.Lettering and typographic posters": "字體設計與字體海報",
+  "app.Posters, illustration and zines": "海報、插畫與獨立小誌",
+  "app.Risograph printing": "孔版印刷",
+  "app.Page of the picture": "圖片所在頁面",
+  "app.A new picture every time you open this page.": "每次開啟此頁面都會顯示新圖片。",
+  "app.The sites open in another tab.": "網站會在其他分頁中開啟。",
+  "app.Templates to edit: pick one, export it as SVG and open it in Doory": "可編輯的範本：選擇一個，匯出為 SVG，然後在 Doory 中開啟"
 }

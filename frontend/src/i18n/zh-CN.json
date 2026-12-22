@@ -2735,5 +2735,15 @@
   "app.Manage all {count}": "管理全部 {count} 个",
   "app.Untitled template": "未命名模板",
   "app.Signing in is not available on this site. Ask an administrator for help.": "本站暂不提供登录，请联系管理员。",
-  "app.An account with this email address already exists. Ask an administrator to connect it to single sign-on.": "此邮箱已有账号。请联系管理员将其关联到单点登录。"
+  "app.An account with this email address already exists. Ask an administrator to connect it to single sign-on.": "此邮箱已有账号。请联系管理员将其关联到单点登录。",
+  "app.Inspo": "灵感",
+  "app.Archive of typographic posters": "字体海报档案",
+  "app.Visual identities and photography": "视觉识别与摄影",
+  "app.Lettering and typographic posters": "字体设计与字体海报",
+  "app.Posters, illustration and zines": "海报、插画与独立小志",
+  "app.Risograph printing": "孔版印刷",
+  "app.Page of the picture": "图片所在页面",
+  "app.A new picture every time you open this page.": "每次打开此页面都会显示新图片。",
+  "app.The sites open in another tab.": "网站会在其他标签页中打开。",
+  "app.Templates to edit: pick one, export it as SVG and open it in Doory": "可编辑的模板：选择一个，导出为 SVG，然后在 Doory 中打开"
 }

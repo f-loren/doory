@@ -26,6 +26,8 @@
 
 .heroLinks {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: var(--space-5);
   font-size: var(--text-sm);
   font-weight: 600;

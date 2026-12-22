@@ -49,6 +49,12 @@ class StockBusy(Throttled):
     extra_detail_plural = "Try again in {wait} seconds."
 
 
+class InspoUnavailable(APIException):
+    status_code = status.HTTP_502_BAD_GATEWAY
+    default_code = "inspo_unavailable"
+    default_detail = "The site gave no picture. Try again shortly."
+
+
 class ServerBusy(APIException):
     status_code = status.HTTP_503_SERVICE_UNAVAILABLE
     default_code = "server_busy"

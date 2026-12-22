@@ -129,6 +129,23 @@ FREESOUND_API_KEY=...
 
 The settings are in [configuration.md](../self-hosting/configuration.md#stock-media).
 
+## Inspo page
+
+The dashboard's **Inspo** page links to poster and graphic design sites and to Figma Community. It can also show a
+random picture from each site, a new one every time the page opens:
+
+```ini
+INSPO_IMAGES_ENABLED=true
+```
+
+- The API reads each site's public list of pages once a day, and one page (its share picture and title) at most
+  every 20 seconds, whoever is looking. Pictures seen that day are shown in between. As with stock searches, this
+  only holds across workers when they share a cache (`CACHE_URL`).
+- The browser loads the pictures from the sites themselves, so the sites see your visitors' addresses. Nothing is
+  copied to your server.
+- Outgoing HTTPS must reach `www.typographicposters.com`, `visuelle.co.uk`, `type-01.com`, `www.itsnicethat.com`
+  and `peopleofprint.com`. A site that doesn't answer shows its name instead of a picture.
+
 ## Adding a provider
 
 New providers get a section on this page and a row in configuration.md. They don't get a page of their own.
