@@ -30,6 +30,10 @@ export function openSsoPopup(url: URL, refresh: () => Promise<unknown>): boolean
 /** Frame: re-reads the session (no reload: an editor with unsaved work stays) when the popup says «entrato». Popup: says it and closes as soon as the session is there. */
 export function ClubFrameBridge() {
   const { status, refresh } = useAuth()
+  // Without it the Home asks «Non si vede?» after 4 s.
+  useEffect(() => {
+    if (inFrame()) window.parent.postMessage({ frameclub: 'pronto' }, '*')
+  }, [])
   useEffect(() => {
     if (typeof BroadcastChannel === 'undefined') return
     const channel = new BroadcastChannel(CHANNEL)
