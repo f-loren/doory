@@ -61,6 +61,10 @@ class ProviderError(Exception):
     """The provider failed, answered nonsense, or pointed somewhere it must not."""
 
 
+class PhotoNotFound(ProviderError):
+    """The provider answered 404: the photo is gone, or was never shared."""
+
+
 class PhotoTooLarge(ProviderError):
     """The photo exceeds the download cap."""
 
@@ -187,6 +191,8 @@ def _get_json(
     try:
         if on_response is not None:
             on_response(response.status_code, CaseInsensitiveDict(response.headers or {}))
+        if response.status_code == 404:
+            raise PhotoNotFound("Provider answered 404.")
         if response.status_code != 200:
             raise ProviderError(f"Provider answered {response.status_code}.")
         return response.json()

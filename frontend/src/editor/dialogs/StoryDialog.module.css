@@ -1,0 +1,109 @@
+/* The pages as stories, side by side; on a phone they scroll under the thumb, as tall as the screen allows. */
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+  padding: 3px;
+  list-style: none;
+}
+.tile {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.tile[aria-pressed='true'] {
+  outline: 3px solid var(--color-text);
+}
+.tile:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+.tile[aria-pressed='true']:focus-visible {
+  outline: 3px solid var(--color-text);
+  box-shadow: 0 0 0 6px var(--color-cta);
+}
+.name,
+.reply {
+  position: absolute;
+  inset: 0 0 auto;
+  display: flex;
+  align-items: center;
+  height: var(--top);
+  padding: 0 10px;
+  background: rgb(96 95 92 / 88%);
+  color: #fff;
+  font-size: 12px;
+}
+.reply {
+  inset: auto 0 0;
+  height: var(--bottom);
+}
+.number {
+  position: absolute;
+  top: calc(var(--top) + 8px);
+  right: 8px;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  height: 26px;
+  padding: 0 9px 0 7px;
+  border-radius: var(--radius-full);
+  background: var(--color-cta);
+  color: #262626;
+  font-size: 14px;
+  font-weight: 600;
+}
+.note {
+  margin: var(--space-3) 0 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+.foot {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+}
+.foot p {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 14px;
+  text-align: center;
+}
+.foot .error {
+  color: var(--color-danger);
+}
+.main {
+  width: 100%;
+  max-width: 416px;
+  height: 48px;
+  border-radius: var(--radius-full);
+  font-size: 16px;
+  font-weight: 600;
+}
+
+@media (max-width: 640px), (pointer: coarse) and (max-height: 500px) {
+  .tiles {
+    display: flex;
+    margin: 0 calc(-1 * var(--space-5));
+    padding: 3px var(--space-5);
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+  }
+  .tiles li {
+    flex: none;
+    width: min(42vw, clamp(220px, 100dvh - 350px, 460px) * 9 / 16);
+  }
+}

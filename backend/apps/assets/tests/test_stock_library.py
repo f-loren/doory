@@ -132,9 +132,14 @@ class TestLibraryImport:
         assert "Authorization" not in net.calls[1]["headers"]  # the signed URL needs no key, so it gets none
         assert Asset.objects.count() == 1
 
-    def test_a_missing_photo_is_a_502(self, api, library, net):
+    def test_a_missing_or_private_photo_is_a_404(self, api, library, net):
         net.add(f"{BASE}/photos/gone", FakeResponse(status=404))
-        assert api.post(IMPORT, {"provider": "library", "id": "gone"}, format="json").status_code == 502
+        res = api.post(IMPORT, {"provider": "library", "id": "gone"}, format="json")
+        assert res.status_code == 404 and res.json()["error"]["code"] == "stock_photo_not_found"
+
+    def test_an_archive_in_trouble_is_a_502(self, api, library, net):
+        net.add(f"{BASE}/photos/a1B2-c3", FakeResponse(status=500))
+        assert api.post(IMPORT, {"provider": "library", "id": "a1B2-c3"}, format="json").status_code == 502
 
     def test_an_answer_for_another_id_is_refused(self, api, library, net):
         net.add(f"{BASE}/photos/a1B2-c3", FakeResponse(payload=photo("other")))

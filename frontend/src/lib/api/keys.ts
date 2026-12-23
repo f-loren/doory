@@ -20,6 +20,7 @@ export const qk = {
     list: ['club-templates', 'list'] as const,
     origin: (designId: string) => ['club-templates', 'origin', designId] as const,
   },
+  stockProviders: ['stock', 'providers'] as const,
   templates: {
     categories: ['templates', 'categories'] as const,
     lists: ['templates', 'list'] as const,

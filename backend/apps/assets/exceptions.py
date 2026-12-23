@@ -40,6 +40,12 @@ class StockUnavailable(APIException):
     default_detail = "The stock photo provider could not be reached. Try again shortly."
 
 
+class StockPhotoNotFound(APIException):
+    status_code = status.HTTP_404_NOT_FOUND
+    default_code = "stock_photo_not_found"
+    default_detail = "This photo doesn't exist or isn't shared."
+
+
 class StockBusy(Throttled):
     """429 with Retry-After: the provider's limit for this server's key is used up for now."""
 

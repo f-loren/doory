@@ -1,11 +1,12 @@
 import { msg } from '@/i18n/catalog'
-import { ArrowRight, LayoutGrid, Lightbulb } from 'lucide-react'
+import { ArrowRight, Images, LayoutGrid, Lightbulb } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { LazyCreateDesignDialog } from '@/features/create/LazyCreateDesignDialog'
 import { ClubTemplateCard } from '@/features/club/templates/ClubTemplateCard'
 import { useClubTemplateActions, useClubTemplates } from '@/features/club/templates/useClubTemplates'
 import clubStyles from '@/features/club/templates/ClubTemplates.module.css'
+import { useClubLibrary } from '@/features/photoSeries/usePhotos'
 import { DesignTile } from '@/features/dashboard/DesignTile'
 import { RestoreProjectButton } from '@/features/landing/LocalDesignsStrip'
 import bunny from '@/assets/bunny-sticker.webp'
@@ -46,6 +47,7 @@ export default function HomePage() {
   const templates = useTemplatesList({ page_size: 8 })
   const { club } = useClubTemplates()
   const clubActions = useClubTemplateActions()
+  const library = useClubLibrary().data === true
   const recentItems = recent.data?.pages[0]?.results ?? []
   const starredItems = starred.data?.pages[0]?.results ?? []
   const templateItems = templates.data?.pages[0]?.results ?? []
@@ -61,6 +63,7 @@ export default function HomePage() {
           <div className={homeStyles.heroLinks}>
             <button type="button" onClick={() => setDialog('custom')}>{msg("Custom size")}</button>
             <Link to="/dashboard/templates">{msg("Start from a template")}</Link>
+            {library ? <LinkButton to="/dalle-foto" variant="secondary" leftIcon={<Images size={16} aria-hidden="true" />}>{msg("Start from the photos")}</LinkButton> : null}
             <LinkButton to="/dashboard/inspo" variant="secondary" leftIcon={<Lightbulb size={16} aria-hidden="true" />}>{msg("Inspo")}</LinkButton>
           </div>
         </div>
