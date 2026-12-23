@@ -137,6 +137,22 @@ describe('persistence while a room holds the design', () => {
     engine.dispose()
   })
 
+  it('drops the first thumbnail when the page changes while it is being drawn', async () => {
+    const first = vi.fn(async () => undefined)
+    const { engine, handle } = setup(first)
+    const drawn: BlobCallback[] = []
+    vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementationOnce((cb) => void drawn.push(cb))
+    await vi.advanceTimersByTimeAsync(1_050)
+    expect(drawn).toHaveLength(1)
+    const doc = engine.state.doc
+    engine.store.setState({ doc: { ...doc, pages: [{ ...doc.pages[0], name: 'Cover' }] } })
+    drawn[0](new Blob(['old'], { type: 'image/webp' }))
+    await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS + 500)
+    expect(first).not.toHaveBeenCalled()
+    expect(handle.saves[0].thumbnail).toBeDefined()
+    engine.dispose()
+  })
+
   it('draws the first thumbnail once when StrictMode mounts the editor twice', async () => {
     const first = vi.fn(async () => undefined)
     const { engine, callbacks } = setup(first)

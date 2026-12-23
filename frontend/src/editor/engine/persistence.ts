@@ -135,8 +135,8 @@ export class PersistenceController {
   private async saveFirstThumbnail(): Promise<void> {
     const doc = this.engine.state.doc
     const image = await this.thumbnail(doc)
-    // A save made meanwhile already sent a newer one.
-    if (!image || this.thumbnailPage !== null) return
+    // The first page changed meanwhile: its save (or the room's thumbnail) sends the new one, and this must not land on top of it.
+    if (!image || this.thumbnailPage !== null || this.engine.state.doc.pages[0] !== doc.pages[0]) return
     try {
       await this.callbacks.saveFirstThumbnail?.(image)
       this.thumbnailPage ??= doc.pages[0]
