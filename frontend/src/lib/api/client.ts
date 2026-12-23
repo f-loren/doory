@@ -86,6 +86,8 @@ export interface RequestOptions {
   form?: FormData
   headers?: Record<string, string>
   signal?: AbortSignal
+  /** How the browser's cache is used (default: as the response's headers say). */
+  cache?: RequestCache
   /** Upload progress (0..1); switches the transport to XMLHttpRequest. */
   onUploadProgress?: (fraction: number) => void
   /** Do not notify the 401 handler (e.g. for the login form itself). */
@@ -207,7 +209,7 @@ async function send(method: Method, path: string, options: RequestOptions, retri
     if (options.onUploadProgress && options.form) {
       response = await xhrFetch(url, { method, headers, body: options.form, signal: options.signal }, options.onUploadProgress)
     } else {
-      response = await fetch(url, { method, headers, body, credentials: 'include', signal: options.signal })
+      response = await fetch(url, { method, headers, body, credentials: 'include', signal: options.signal, cache: options.cache })
     }
   } catch (error) {
     if (error instanceof DOMException && error.name === 'AbortError') throw error

@@ -43,6 +43,9 @@ export function imageOptimizeInfo(config: ImageOptimizeConfig): ImageOptimizeInf
 export function createAccountAdapter(designId: string, getRevision: () => number, options: AccountAdapterOptions = {}): EditorAdapter {
   const interval = options.thumbnailIntervalMs ?? DEFAULT_THUMBNAIL_INTERVAL
   let lastThumbnailAt = 0
+  const uploadThumbnail = async (image: Blob): Promise<void> => {
+    await designsApi.uploadThumbnail(designId, image)
+  }
   const realtime =
     options.config?.features.realtime === true
       ? createRealtimeConnection({
@@ -53,9 +56,7 @@ export function createAccountAdapter(designId: string, getRevision: () => number
           requireSignIn: options.requireSignIn ?? (async () => false),
           refreshSession: options.refreshSession,
           onRevision: options.onRevision,
-          uploadThumbnail: async (image) => {
-            await designsApi.uploadThumbnail(designId, image)
-          },
+          uploadThumbnail,
         })
       : null
 
@@ -77,6 +78,7 @@ export function createAccountAdapter(designId: string, getRevision: () => number
       return { savedAt: now, revision }
     },
     requireAccount: async () => true,
+    uploadThumbnail,
     async uploadAsset(file, opts) {
       return assetToRef(await assetsApi.upload(file, { name: opts?.name }))
     },

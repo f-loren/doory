@@ -11,5 +11,6 @@ export const DEFAULT_CONFIG: AppConfig = {
 }
 
 export const configApi = {
-  get: (signal?: AbortSignal) => http.get<AppConfig>('/config/', { signal }),
+  /** Past the browser's cache: there, Chrome holds this request back while another Doory page waits for its own, up to 20 s, and nothing shows until it answers. */
+  get: (signal?: AbortSignal) => http.get<AppConfig>('/config/', { signal, cache: 'no-store' }),
 }
