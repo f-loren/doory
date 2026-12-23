@@ -6,6 +6,7 @@ import { PagePicture } from '@/features/photoSeries/PagePicture'
 import { type Story, toStory } from '@/features/photoSeries/story'
 import { useCreateDesign } from '@/lib/api/hooks'
 import { useSizePresets } from '@/lib/sizePresets'
+import { useMounted } from '@/lib/useMounted'
 import { hasUnsavedChanges } from '@/lib/useUnsavedGuard'
 import { useMediaQuery } from '@/ui/hooks'
 import type { DocPage } from '@/types/document'
@@ -36,6 +37,7 @@ export function StoryDialog() {
   const [pictures, setPictures] = useState<PageSnapshots | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const here = useMounted()
 
   useEffect(() => {
     // Not the editor's own pictures: it keeps few per page, and these would push out those on screen.
@@ -73,6 +75,7 @@ export function StoryDialog() {
       }
       const title = editor.state.title.slice(0, TITLE_MAX - SUFFIX.length) + SUFFIX
       const design = await create.mutateAsync({ title, width: story.width, height: story.height, preset: PRESET, document })
+      if (!here.current) return
       editor.closeDialog()
       navigate(`/design/${design.id}`)
     } catch (reason) {

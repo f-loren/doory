@@ -66,7 +66,7 @@ it('makes a design of its own from the pages chosen, and opens it', async () => 
 it('stays when the open design could not be saved', async () => {
   const made: Record<string, unknown>[] = []
   const engine = await mount(made)
-  vi.spyOn(engine.persistence, 'saveNow').mockImplementation(async () => engine.store.setState({ save: { ...engine.state.save, status: 'error' } }))
+  vi.spyOn(engine.persistence, 'saveNow').mockImplementation(async () => engine.store.setState({ save: { ...engine.state.save, status: 'error', message: '' } }))
   await userEvent.click(await screen.findByRole('button', { name: 'Pagina 1' }))
   await userEvent.click(screen.getByRole('button', { name: 'Crea 1 storia' }))
   expect(await screen.findByRole('alert')).toHaveTextContent('non sono ancora salvate')

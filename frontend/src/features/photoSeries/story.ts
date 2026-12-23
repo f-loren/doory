@@ -3,6 +3,7 @@ import { objectCenter, resizePageContent } from '@/editor/engine/magicResize'
 import { clampSlotTransform, validSlot } from '@/editor/engine/objects/slot'
 import type { SafeZone } from '@/lib/sizePresets'
 import type { DocObject, DocPage, DoryDocument } from '@/types/document'
+import { isPhotoFile } from './spots'
 
 export interface Story {
   width: number
@@ -57,7 +58,11 @@ function reachEdges(object: DocObject, content: { top: number; bottom: number },
   if (center.x - width / 2 > near || center.x + width / 2 < story.width - near) return object
   const [top, bottom] = [center.y - height / 2, center.y + height / 2]
   const [nextTop, nextBottom] = [top <= content.top + near ? 0 : top, bottom >= content.bottom - near ? story.height : bottom]
-  return nextTop === top && nextBottom === bottom ? object : stretch(object, nextTop, nextBottom)
+  if (nextTop === top && nextBottom === bottom) return object
+  // A strip of marks, or a photo that would lose over half of itself, stays whole.
+  const whole = nextTop === 0 && nextBottom === story.height
+  if (object.type === 'image' && ((!whole && !slot && !isPhotoFile(object.src)) || nextBottom - nextTop > 2 * height)) return object
+  return stretch(object, nextTop, nextBottom)
 }
 
 /** One page as a story: the same page, as wide as fits, in the part Instagram leaves free. */

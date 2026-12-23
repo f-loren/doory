@@ -41,6 +41,8 @@ export interface Spot {
   frame: Frame
   /** `frame` spots: the box the photo fills. `cell` spots: which cell of the grid. */
   slot?: SlotSpec
+  /** For a frame in a group: the group's place on the page, since `slot` is on the page and the object in the group. */
+  group?: TMat2D
   cell?: string
 }
 
@@ -60,7 +62,7 @@ const isPicture = (object: DocObject): boolean => object.type.toLowerCase() === 
  * shortcut: a template's file says nothing about where its pictures come from, so photos are told from logos and drawings
  * by their format. When templates can mark their photos, use the mark.
  */
-const isPhotoFile = (src: unknown): boolean => typeof src === 'string' && /\.(jpe?g|webp|avif|heic)$/i.test(src.split(/[?#]/)[0])
+export const isPhotoFile = (src: unknown): boolean => typeof src === 'string' && /\.(jpe?g|webp|avif|heic)$/i.test(src.split(/[?#]/)[0])
 
 const shownWidth = (o: DocObject): number => Math.abs(num(o.width, 0) * num(o.scaleX, 1))
 const shownHeight = (o: DocObject): number => Math.abs(num(o.height, 0) * num(o.scaleY, 1))
@@ -88,7 +90,7 @@ async function spotsOf(page: DocPage, size: { width: number; height: number }): 
       const path = [...above, index]
       const slot = isPicture(object) ? validSlot(object.slot) : undefined
       const grid = readImageGridSpec(object.imageGrid)
-      if (slot) found.push({ kind: 'frame', path, frame: slot, slot })
+      if (slot) found.push({ kind: 'frame', path, frame: slot, slot, ...(above.length > 0 ? { group: parent } : {}) })
       else if (object.isPlaceholder === true && above.length === 0) {
         const box = isPicture(object) ? pictureSlot(object) : await shapeSlot(object)
         found.push({ kind: 'frame', path, frame: box, slot: box })
@@ -112,8 +114,14 @@ async function spotsOf(page: DocPage, size: { width: number; height: number }): 
     found.push({ kind: 'background', path: [], frame: { cx: size.width / 2, cy: size.height / 2, ...size, angle: 0 } })
   }
   // Reading order: rows a twentieth of the page apart, then left to right.
-  const row = (spot: Spot): number => Math.round((spot.frame.cy - spot.frame.height / 2) / (size.height / 20))
-  return found.sort((a, b) => row(a) - row(b) || a.frame.cx - b.frame.cx)
+  const top = ({ frame }: Spot): number => frame.cy - frame.height / 2
+  const rows: Spot[][] = []
+  for (const spot of found.sort((a, b) => top(a) - top(b))) {
+    const row = rows.at(-1)
+    if (row && top(spot) - top(row[0]) < size.height / 20) row.push(spot)
+    else rows.push([spot])
+  }
+  return rows.flatMap((row) => row.sort((a, b) => a.frame.cx - b.frame.cx))
 }
 
 function pictureSlot(object: DocObject): SlotSpec {
@@ -157,13 +165,30 @@ export function inSlot(photo: Photo, slot: SlotSpec) {
   return { ...pictureOf(photo), left: cx, top: cy, width: photo.width, height: photo.height, cropX: 0, cropY: 0, scaleX: scale, scaleY: scale, angle: slot.angle, slot }
 }
 
+/** The same place on the page, for an object that sits in a group. */
+function inGroup(object: ReturnType<typeof inSlot>, group: TMat2D) {
+  const onPage = util.composeMatrix({ translateX: object.left, translateY: object.top, angle: object.angle, scaleX: object.scaleX, scaleY: object.scaleY })
+  const { translateX, translateY, scaleX, scaleY, skewX, angle } = util.qrDecompose(util.multiplyTransformMatrices(util.invertTransform(group), onPage))
+  return { ...object, left: translateX, top: translateY, angle, scaleX, scaleY: Math.abs(scaleY), skewX, flipX: false, flipY: scaleY < 0 }
+}
+
+/** A shadow is drawn at its object's scale, and another photo in the same place has another one: this keeps it as it was. */
+function sameShadow(old: DocObject, scale: number): Partial<DocObject> {
+  const shadow = old.shadow as { blur?: number; offsetX?: number; offsetY?: number; nonScaling?: boolean } | null | undefined
+  if (!shadow || typeof shadow !== 'object' || shadow.nonScaling) return {}
+  const k = Math.abs(num(old.scaleX, 1)) / Math.abs(scale)
+  return { shadow: { ...shadow, blur: num(shadow.blur, 0) * k, offsetX: num(shadow.offsetX, 0) * k, offsetY: num(shadow.offsetY, 0) * k } }
+}
+
 /** What an empty frame passes on to its photo. */
 const KEPT = ['id', 'opacity', 'flipX', 'flipY', 'shadow', 'field', 'locked', 'link', 'animation', 'effects', 'filters'] as const
 
 function filled(spot: Spot, object: DocObject, photo: Photo): DocObject {
   if (spot.kind === 'frame' && spot.slot) {
     const kept = Object.fromEntries(KEPT.flatMap((key) => (object[key] === undefined ? [] : [[key, object[key]]])))
-    return { ...kept, id: object.id, ...inSlot(photo, spot.slot) }
+    const placed = inSlot(photo, spot.slot)
+    const picture = spot.group ? inGroup(placed, spot.group) : placed
+    return { ...kept, id: object.id, ...picture, ...sameShadow(object, picture.scaleX) }
   }
   if (spot.kind === 'cell') {
     const spec = readImageGridSpec(object.imageGrid)
@@ -181,7 +206,8 @@ function filled(spot: Spot, object: DocObject, photo: Photo): DocObject {
     }
     return { ...object, objects: old ? childrenOf(object).map((child) => (child === old ? picture : child)) : [...childrenOf(object), picture] }
   }
-  return { ...object, src: photo.url, assetId: photo.assetId, name: photo.name, ...coverCrop(photo, shownWidth(object), shownHeight(object)) }
+  const crop = coverCrop(photo, shownWidth(object), shownHeight(object))
+  return { ...object, src: photo.url, assetId: photo.assetId, name: photo.name, ...crop, ...sameShadow(object, crop.scaleX) }
 }
 
 function replaceAt(objects: DocObject[], [index, ...rest]: number[], change: (object: DocObject) => DocObject | null): DocObject[] {

@@ -1,3 +1,4 @@
+import { util } from 'fabric'
 import { describe, expect, it } from 'vitest'
 import { registerBuiltinKinds } from '@/editor/engine/objects/builtinKinds'
 import { createImageGridSpec } from '@/editor/grids/model'
@@ -58,6 +59,35 @@ describe('places for photos', () => {
     const filled = objects[0] as unknown as Record<string, number>
     expect(objects[0]).toMatchObject({ id: 'in', left: -200, top: -100, maskShape: 'circle', assetId: 'asset-1', cropX: 0, cropY: 250 })
     expect([filled.width * filled.scaleX, filled.height * filled.scaleY]).toEqual([400, 200])
+  })
+
+  it('puts the photo of a frame inside a group where the frame is, however the group stands', async () => {
+    const slot = { cx: 540, cy: 670, width: 400, height: 300, angle: 30 }
+    const child = picture('framed', -200, -200, 400, 300, '/media/club/files/a.jpg', { slot, originX: 'center', originY: 'center' })
+    for (const stands of [{}, { angle: 30, scaleX: 0.5, scaleY: 0.5 }, { flipX: true }]) {
+      const group = at('group', 540, 720, 800, 600, { type: 'group', originX: 'center', originY: 'center', objects: [child], ...stands })
+      const [one] = await readSpots(doc(page('p', [group])))
+      const made = fillPage(one, [photo(1)]).objects[0]
+      const m = (o: DocObject) => util.composeMatrix({ translateX: o.left as number, translateY: o.top as number, angle: (o.angle as number) ?? 0, scaleX: (o.scaleX as number) ?? 1, scaleY: (o.scaleY as number) ?? 1, flipX: o.flipX === true, flipY: o.flipY === true })
+      const { translateX, translateY, scaleX, scaleY, angle } = util.qrDecompose(util.multiplyTransformMatrices(m(made), m((made.objects as DocObject[])[0])))
+      expect([translateX, translateY, angle, scaleX, scaleY].map((n) => Number(n.toFixed(4)))).toEqual([540, 670, 30, 0.15, 0.15])
+    }
+  })
+
+  it('keeps the shadow of a photo as large as it was', async () => {
+    const shadow = { color: '#000', blur: 10, offsetX: 4, offsetY: 40 }
+    const [one] = await readSpots(doc(page('p', [picture('a', 0, 0, 800, 600, '/media/club/files/a.jpg', { shadow })])))
+    const [made] = fillPage(one, [photo(1, 1200, 900)]).objects
+    const scale = made.scaleX as number
+    expect((made.shadow as typeof shadow).offsetY * scale).toBeCloseTo(40 * 2)
+    expect((made.shadow as typeof shadow).blur * scale).toBeCloseTo(10 * 2)
+  })
+
+  it('reads frames a few pixels out of line as one row', async () => {
+    const order = async (left: number, right: number) => (await readSpots(doc(page('p', [empty('right', 600, right, 400, 400), empty('left', 80, left, 400, 400)]))))[0].spots.map(({ path }) => path[0])
+    expect(await order(109, 107)).toEqual([1, 0])
+    expect(await order(100, 29)).toEqual([1, 0]) // 71 px apart, less than a twentieth of 1440
+    expect(await order(101, 29)).toEqual([0, 1])
   })
 
   it('fills an empty frame like the editor: whole photo, kept covering a frame of the same shape', async () => {

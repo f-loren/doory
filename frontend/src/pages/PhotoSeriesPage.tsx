@@ -20,6 +20,12 @@ export default function PhotoSeriesPage() {
   const [params, setParams] = useSearchParams()
   const inAddress = params.get('foto')
   const [ids, setIds] = useState(() => photoIds(inAddress))
+  // Back and Forward change the address alone.
+  const [seen, setSeen] = useState(inAddress)
+  if (seen !== inAddress) {
+    setSeen(inAddress)
+    if (inAddress !== null) setIds(photoIds(inAddress))
+  }
   const [choice, setChoice] = useState(FIRST_CHOICE)
   const library = useClubLibrary()
 

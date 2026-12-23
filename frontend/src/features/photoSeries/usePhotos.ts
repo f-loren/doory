@@ -58,7 +58,7 @@ const isGone = (error: unknown): boolean => isApiError(error) && error.isNotFoun
 export function usePhotos(ids: string[]) {
   return useQueries({
     queries: ids.map((id) => ({
-      queryKey: ['club-photos', id],
+      queryKey: [...qk.clubPhotos, id],
       queryFn: () => inTurn(() => stockApi.importPhoto({ provider: 'library', id })).then((asset) => toPhoto(id, asset)),
       staleTime: Infinity,
       retry: (count: number, error: Error) => isApiError(error) && (error.isRateLimited || error.isNetwork || error.status >= 500) && count < 2,
@@ -72,6 +72,8 @@ export function usePhotos(ids: string[]) {
         missing: results.filter(({ isFetching, error }) => !isFetching && isGone(error)).length,
         /** Which of `ids` did not arrive, for a reason that may pass. */
         failed: failed.map((result) => results.indexOf(result)),
+        /** This member's uploads are full: trying again won't help before some are deleted. */
+        full: failed.some(({ error }) => isApiError(error) && error.code === 'quota_exceeded'),
         retry: () => failed.forEach((result) => void result.refetch()),
       }
     },

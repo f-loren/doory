@@ -57,6 +57,14 @@ describe('a carousel as stories', () => {
     expect((photo.cropX as number) + (photo.width as number)).toBeLessThanOrEqual(640)
   })
 
+  it('leaves whole a strip of marks, and a photo that would lose over half of itself', () => {
+    const strip = (height: number, src: string) => one([{ ...box('s', 0, 1440 - height, 2160, height * 2), type: 'image', src, scaleX: 0.5, scaleY: 0.5 }])[0]
+    // Down to the edge there are 275 px more.
+    expect(strip(300, '/media/sponsor.png')).toMatchObject({ width: 2160, height: 600 })
+    expect(strip(274, '/media/sea.jpg')).toMatchObject({ width: 2160, height: 548 })
+    expect(shown(strip(276, '/media/sea.jpg'))).toEqual([1369, 1920, 1080])
+  })
+
   it('grows the frame of a photo that can be moved, and keeps it covered', () => {
     const [photo] = one([box('p', 540, 720, 3000, 2000, { type: 'image', originX: 'center', originY: 'center', scaleX: 0.72, scaleY: 0.72, slot: { cx: 540, cy: 720, width: 1080, height: 1440, angle: 0 } })])
     expect(photo.slot).toMatchObject({ cx: 540, cy: 960, width: 1080, height: 1920 })

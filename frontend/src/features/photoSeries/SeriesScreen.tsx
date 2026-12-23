@@ -5,6 +5,7 @@ import { errorMessage } from '@/features/dashboard/errorMessage'
 import { presetParts } from '@/features/presets'
 import { useCreateDesign } from '@/lib/api/hooks'
 import { useSizePresets } from '@/lib/sizePresets'
+import { useMounted } from '@/lib/useMounted'
 import { Button, EmptyState, SegmentedControl, Skeleton, useMediaQuery, useToast } from '@/ui'
 import { CAROUSEL, type SeriesChoice, SHEETS, SIZES } from './choice'
 import { CAROUSEL_MAX, composeTemplate, type Series, seriesDocument, type SeriesPage, type SoloLook, soloPage } from './compose'
@@ -49,12 +50,13 @@ export function SeriesScreen({ ids, onChange, onBack, choice, setChoice }: { ids
   const { toast } = useToast()
   const catalogue = useSizePresets()
   const createDesign = useCreateDesign()
-  const { photos, loading, missing, failed, retry } = usePhotos(ids)
+  const { photos, loading, missing, failed, full, retry } = usePhotos(ids)
   const { templates, loading: readingTemplates } = usePhotoTemplates()
   const [selected, setSelected] = useState<string | null>(null)
   const [dragged, setDragged] = useState<string | null>(null)
   const [over, setOver] = useState<string | null>(null)
   const [creating, setCreating] = useState(false)
+  const here = useMounted()
   const [previews, setPreviews] = useState<Previews | null>(null)
   const list = useRef<HTMLUListElement>(null)
 
@@ -109,7 +111,7 @@ export function SeriesScreen({ ids, onChange, onBack, choice, setChoice }: { ids
         : { document: seriesDocument(seriesWith(photos, null).pages, { unit: 'px', meta: { presetId: size.id } }), title: `${size.name}, ${new Date().toLocaleDateString('it-IT', { day: 'numeric', month: 'long' })}`, preset: size.id }
       const { width, height } = document
       const design = await createDesign.mutateAsync({ title, width, height, preset, document })
-      navigate(`/design/${design.id}`)
+      if (here.current) navigate(`/design/${design.id}`)
     } catch (error) {
       toast({ title: 'Il progetto non è stato creato', description: errorMessage(error), variant: 'error' })
       setCreating(false)
@@ -127,7 +129,7 @@ export function SeriesScreen({ ids, onChange, onBack, choice, setChoice }: { ids
       ) : null}
       {failed.length > 0 ? (
         <Notice icon={<TriangleAlert size={22} />} bad title={failed.length === 1 ? `La foto ${failed[0] + 1} non è arrivata` : `${failed.length} foto non sono arrivate`} action={<Button variant="secondary" onClick={retry}>Riprova</Button>}>
-          {photos.length === 0 ? 'Controlla la connessione' : photos.length === 1 ? 'L’altra è già in Doory' : `Le altre ${photos.length} sono già in Doory`}
+          {full ? 'Il tuo spazio è pieno: togli qualcosa da «File caricati»' : photos.length === 0 ? 'Controlla la connessione' : photos.length === 1 ? 'L’altra è già in Doory' : `Le altre ${photos.length} sono già in Doory`}
         </Notice>
       ) : null}
       {pages.length > CAROUSEL_MAX ? (
@@ -214,7 +216,7 @@ export function SeriesScreen({ ids, onChange, onBack, choice, setChoice }: { ids
         </li>
       ))}
       <li className={styles.page} style={{ '--aspect': pages[0] ? pages[0].size.width / pages[0].size.height : size.width / size.height } as React.CSSProperties}>
-        <button type="button" className={styles.add} onClick={onBack}>
+        <button type="button" className={styles.add} disabled={creating} onClick={onBack}>
           <Plus size={24} aria-hidden="true" />
           Aggiungi foto
         </button>
@@ -300,7 +302,7 @@ export function SeriesScreen({ ids, onChange, onBack, choice, setChoice }: { ids
   )
 
   const back = (
-    <button type="button" className={wide ? styles.back : styles.icon} aria-label="Torna alle foto" onClick={onBack}>
+    <button type="button" className={wide ? styles.back : styles.icon} aria-label="Torna alle foto" disabled={creating} onClick={onBack}>
       <ChevronLeft size={wide ? 18 : 24} aria-hidden="true" />
       {wide ? 'Torna alle foto' : null}
     </button>

@@ -1,6 +1,6 @@
-import { screen, waitFor } from '@testing-library/react'
+import { act, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { http, HttpResponse } from 'msw'
+import { delay, http, HttpResponse } from 'msw'
 import { photoIds } from '@/features/photoSeries/usePhotos'
 import { renderApp } from '@/test/app'
 import { makeConfig, makeDesign, makeUser } from '@/test/factories'
@@ -28,7 +28,9 @@ function renderClub(route: string, answer: (id: string) => Response | null = () 
         return (answer(id) as HttpResponse<null> | null) ?? HttpResponse.json({ id: `asset-${id}`, name: `Foto ${id}`, url: `/media/${id}.jpg`, thumb_url: `/media/${id}-small.jpg`, width: 3000, height: 2000 })
       }),
       http.post('*/api/v1/designs/', async ({ request }) => {
-        made.push((await request.json()) as (typeof made)[number])
+        const design = (await request.json()) as (typeof made)[number]
+        await delay(50)
+        made.push(design)
         return HttpResponse.json(makeDesign('new'), { status: 201 })
       }),
     ],
@@ -79,6 +81,28 @@ describe('the photos in the address', () => {
     expect(await screen.findByRole('heading', { name: '2 pagine pronte' })).toBeInTheDocument()
     expect(screen.queryByText('La foto 3 non è arrivata')).toBeNull()
     expect(imports).toEqual(['1', '2', '3', '3'])
+  })
+
+  it('say when this member’s uploads are full', async () => {
+    renderClub('/dalle-foto?foto=1,2', (id) => (id === '2' ? error(413, 'quota_exceeded') : null))
+    expect(await screen.findByText(/Il tuo spazio è pieno/)).toBeInTheDocument()
+  })
+
+  it('follow Back and Forward', async () => {
+    const { router } = renderClub('/dalle-foto?foto=1,2,3')
+    await screen.findByRole('heading', { name: '3 pagine pronte' })
+    await act(() => router.navigate('/dalle-foto?foto=1,2'))
+    expect(await screen.findByRole('heading', { name: '2 pagine pronte' })).toBeInTheDocument()
+  })
+
+  it('don’t pull back somebody who went elsewhere while the design was being made', async () => {
+    const { router, made } = renderClub('/dalle-foto?foto=1')
+    await userEvent.click(await screen.findByRole('button', { name: 'Crea il progetto' }))
+    expect(screen.getByRole('button', { name: 'Torna alle foto' })).toBeDisabled()
+    await act(() => router.navigate('/dashboard'))
+    await waitFor(() => expect(made).toHaveLength(1))
+    await act(() => new Promise((resolve) => setTimeout(resolve, 100)))
+    expect(router.state.location.pathname).toBe('/dashboard')
   })
 
   it('wait for somebody who has to sign in first', async () => {
