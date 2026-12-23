@@ -64,6 +64,8 @@ export interface EditorMeta {
   mode: EditorMode
   /** Server revision the document was loaded at (account / shared-edit). */
   revision?: number
+  /** The design has no thumbnail stored yet: the editor draws one on opening (`EditorAdapter.uploadThumbnail`). */
+  thumbnailMissing?: boolean
 }
 
 /** Durable reference to an uploaded image or audio file. `url` may be `idb://<uuid>` in guest mode (audio has no thumbnail and a size of 0 x 0). */
@@ -282,6 +284,8 @@ export interface EditorAdapter {
    * in their account (the shell then navigates to /design/:id). `getSnapshot` returns the freshest state.
    */
   requireAccount(reason: AccountReason, getSnapshot: () => Promise<SaveInput>): Promise<boolean>
+  /** Stores the first page's thumbnail without saving the document (account only). */
+  uploadThumbnail?(image: Blob): Promise<void>
   uploadAsset(file: File | Blob, opts?: { name?: string }): Promise<AssetRef>
   /** Turn a stored `src` (`idb://…`, `/media/…`, `https://…`) into a URL Fabric can load. */
   resolveSrc(src: string): Promise<string>

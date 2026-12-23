@@ -61,7 +61,7 @@ export const EditorApp = forwardRef<EditorHandle, EditorAppProps>(function Edito
   const [root, setRoot] = useState<HTMLDivElement | null>(null)
   const rootRef = useRef<HTMLDivElement | null>(null)
   const [stripOpen, setStripOpen] = useState(false)
-  const latest = useLatest({ onTitleChange, onSaveStateChange })
+  const latest = useLatest({ onTitleChange, onSaveStateChange, adapter, meta })
   const [session, setSession] = useState<CollabSession | null>(null)
   const [liveEpoch, setLiveEpoch] = useState(0)
   const realtime = adapter.realtime ?? null
@@ -80,7 +80,11 @@ export const EditorApp = forwardRef<EditorHandle, EditorAppProps>(function Edito
   // teardown only runs if nobody restarted the engine on the next tick.
   useEffect(() => {
     engine.start()
-    engine.persistence.start({ onSaveStateChange: (s) => latest.current.onSaveStateChange?.(s), onUseRealtime: () => setLiveEpoch((n) => n + 1) })
+    engine.persistence.start({
+      onSaveStateChange: (s) => latest.current.onSaveStateChange?.(s),
+      onUseRealtime: () => setLiveEpoch((n) => n + 1),
+      saveFirstThumbnail: latest.current.meta.thumbnailMissing ? latest.current.adapter.uploadThumbnail : undefined,
+    })
     return () => {
       engine.stop()
       setTimeout(() => {

@@ -91,7 +91,7 @@ export default function DesignEditorPage() {
     room?.early.start()
     return () => room?.early.release()
   }, [adapter])
-  const meta = useMemo(() => (design ? { id: design.id, title: design.title, mode: 'account' as const, revision: design.revision } : null), [design])
+  const meta = useMemo(() => (design ? { id: design.id, title: design.title, mode: 'account' as const, revision: design.revision, thumbnailMissing: !design.thumbnail_url } : null), [design])
 
   if (query.isPending) return <EditorSkeleton label={msg("Opening your design")} />
   if (query.isError) return <EditorProblemPage problem={problemFor(query.error)} onRetry={() => void query.refetch()} />

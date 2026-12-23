@@ -3,13 +3,13 @@ import { createMemoryAdapter } from '../dev/memoryAdapter'
 import { EditorEngine } from './editor'
 import { AUTOSAVE_DELAY_MS, isUseRealtime } from './persistence'
 
-function setup() {
+function setup(saveFirstThumbnail?: (image: Blob) => Promise<void>) {
   vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation((cb) => cb(new Blob(['thumb'], { type: 'image/webp' })))
   const handle = createMemoryAdapter()
   const engine = new EditorEngine({ adapter: handle.adapter, document: createBlankDocument(800, 600), meta: { id: 'd1', title: 'Design', mode: 'account' }, ephemeral: true })
   engine.start()
   const states: string[] = []
-  const callbacks = { onSaveStateChange: (s: { status: string }) => void states.push(s.status), onUseRealtime: vi.fn() }
+  const callbacks = { onSaveStateChange: (s: { status: string }) => void states.push(s.status), onUseRealtime: vi.fn(), saveFirstThumbnail }
   engine.persistence.start(callbacks)
   return { engine, handle, callbacks, states }
 }
@@ -120,6 +120,31 @@ describe('persistence while a room holds the design', () => {
     engine.store.setState({ doc: { ...engine.state.doc, pages: [{ ...engine.state.doc.pages[0], name: 'Cover 3' }, second] } })
     await vi.advanceTimersByTimeAsync(30_000)
     expect(saveThumbnail).toHaveBeenCalledTimes(2)
+    engine.dispose()
+  })
+
+  it('draws the first thumbnail of a design that opens without one, before any change, then leaves it alone', async () => {
+    const first = vi.fn(async () => undefined)
+    const { engine, handle } = setup(first)
+    const liveThumbnail = vi.fn(async () => undefined)
+    engine.persistence.setLive({ ...delegate(), saveThumbnail: liveThumbnail })
+    await vi.advanceTimersByTimeAsync(5_000)
+    expect(first).toHaveBeenCalledTimes(1)
+    await vi.advanceTimersByTimeAsync(30_000)
+    expect(first).toHaveBeenCalledTimes(1)
+    expect(liveThumbnail).not.toHaveBeenCalled()
+    expect(handle.saves).toHaveLength(0)
+    engine.dispose()
+  })
+
+  it('draws the first thumbnail once when StrictMode mounts the editor twice', async () => {
+    const first = vi.fn(async () => undefined)
+    const { engine, callbacks } = setup(first)
+    engine.stop()
+    engine.start()
+    engine.persistence.start(callbacks)
+    await vi.advanceTimersByTimeAsync(5_000)
+    expect(first).toHaveBeenCalledTimes(1)
     engine.dispose()
   })
 

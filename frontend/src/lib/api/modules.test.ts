@@ -4,6 +4,7 @@ import { captureFetch } from '@/test/utils'
 import { assetsApi } from './assets'
 import { authApi } from './auth'
 import { resetClientState } from './client'
+import { configApi } from './config'
 import { designsApi } from './designs'
 import { exportsApi } from './exports'
 import { foldersApi } from './folders'
@@ -21,6 +22,15 @@ afterEach(() => {
 })
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
+
+describe('config api', () => {
+  it('goes past the browser cache, which would hold it back behind the request of another page', async () => {
+    const fetchMock = vi.fn(async () => json({}))
+    vi.stubGlobal('fetch', fetchMock)
+    await configApi.get()
+    expect(fetchMock).toHaveBeenCalledWith('/api/v1/config/', expect.objectContaining({ cache: 'no-store' }))
+  })
+})
 
 describe('auth api', () => {
   it('treats an anonymous /auth/me/ as { user: null } without a 401 callback', async () => {

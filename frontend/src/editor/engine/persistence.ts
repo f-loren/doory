@@ -27,6 +27,8 @@ export interface PersistenceCallbacks {
   onConflict?: () => void
   /** A save was refused because a live-editing room holds the design (`409 use_realtime`): join the room. */
   onUseRealtime?: () => void
+  /** Stores the first thumbnail of a design that has none yet (it was made with its pages already full); absent when it has one. */
+  saveFirstThumbnail?: (image: Blob) => Promise<void>
 }
 
 /** The server refuses document saves of a design that has a live room. */
@@ -49,6 +51,8 @@ const TITLE_DELAY_MS = 800
 /** While live, the thumbnail follows the first page this long after the last change, and at most this often. */
 const LIVE_THUMBNAIL_DELAY_MS = 5_000
 const LIVE_THUMBNAIL_EVERY_MS = 15_000
+/** Lets the editor draw its own pages first. */
+const FIRST_THUMBNAIL_DELAY_MS = 1_000
 
 export class PersistenceController {
   private timer: ReturnType<typeof setTimeout> | null = null
@@ -84,6 +88,10 @@ export class PersistenceController {
       if (state.doc !== prev.doc || state.title !== prev.title) this.onChange()
     })
     this.disposers.push(unsub)
+    if (callbacks.saveFirstThumbnail) {
+      const first = setTimeout(() => void this.saveFirstThumbnail(), FIRST_THUMBNAIL_DELAY_MS)
+      this.disposers.push(() => clearTimeout(first))
+    }
     const flush = (): void => {
       if (this.isDirty()) void this.flush()
     }
@@ -121,6 +129,20 @@ export class PersistenceController {
     this.titleTimer = null
     this.thumbTimer = null
     if (!live && this.isDirty()) this.onChange()
+  }
+
+  /** Without it the dashboard shows a blank card until somebody changes the first page. */
+  private async saveFirstThumbnail(): Promise<void> {
+    const doc = this.engine.state.doc
+    const image = await this.thumbnail(doc)
+    // A save made meanwhile already sent a newer one.
+    if (!image || this.thumbnailPage !== null) return
+    try {
+      await this.callbacks.saveFirstThumbnail?.(image)
+      this.thumbnailPage ??= doc.pages[0]
+    } catch {
+      /* the thumbnail is a nicety: the next change, or the next opening, tries again */
+    }
   }
 
   /** Keeps the dashboard's thumbnail in step with the first page while the room holds the design. */
