@@ -85,6 +85,12 @@ thumbnails directly, and the server downloads `url` once, when someone picks the
 are optional; `page_url`, when given, is kept as the photo's source link. A picked photo is saved to the person's
 uploads, credited "Photo by `author`".
 
+With `CLUB_EXPORT_ENABLED=true` as well, the dashboard has **Parti dalle foto** (start from the photos): pick several
+photos of the archive, in order, and get the pages of a carousel. The archive's own site can hand over photos chosen
+there by linking to `https://<your Doory>/dalle-foto?foto=<id>,<id>,...`, up to 60 ids in the order of the pages.
+Someone who isn't signed in signs in first and then finds the same photos. A photo that answers `404` is left out and
+the others go on.
+
 ## Videos
 
 The **Videos** tool in the editor can search free stock videos from Pexels and Pixabay. It needs the server to

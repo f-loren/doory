@@ -301,6 +301,7 @@ export function TopBar({ start, end, onTitle, onPresent }: TopBarProps) {
     : [
         cmd('file.rename'),
         cmd('file.resize'),
+        ...(saveTemplate ? [cmd('file.story')] : []),
         cmd('file.bulkCreate'),
         cmd('file.history'),
         cmd('file.save'),

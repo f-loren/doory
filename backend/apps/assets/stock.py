@@ -25,7 +25,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from . import providers
-from .exceptions import FileTooLarge, StockBusy, StockNotConfigured, StockUnavailable
+from .exceptions import FileTooLarge, StockBusy, StockNotConfigured, StockPhotoNotFound, StockUnavailable
 from .models import Asset
 from .serializers import AssetSerializer
 from .services import create_asset
@@ -356,6 +356,8 @@ def import_photo(owner, provider_name: str, photo_id: str) -> tuple[Asset, bool]
         raise FileTooLarge() from exc
     except providers.ProviderBusy as exc:
         raise StockBusy(wait=exc.retry_after) from exc
+    except providers.PhotoNotFound as exc:
+        raise StockPhotoNotFound() from exc
     except providers.ProviderError as exc:
         raise StockUnavailable() from exc
 

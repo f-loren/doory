@@ -491,9 +491,9 @@ class TestImport:
         monkeypatch.setattr(providers, "DOWNLOAD_DEADLINE_SECONDS", -1)
         assert api.post(IMPORT, {"provider": "unsplash", "id": UNSPLASH_ID}, format="json").status_code == 502
 
-    def test_unknown_photo_is_a_502(self, api, unsplash, net):
+    def test_unknown_photo_is_a_404(self, api, unsplash, net):
         net.add(f"https://api.unsplash.com/photos/{UNSPLASH_ID}", FakeResponse(status=404))
-        assert api.post(IMPORT, {"provider": "unsplash", "id": UNSPLASH_ID}, format="json").status_code == 502
+        assert api.post(IMPORT, {"provider": "unsplash", "id": UNSPLASH_ID}, format="json").status_code == 404
 
     def test_failed_usage_ping_does_not_fail_the_import(self, api, unsplash, net):
         stub_unsplash_import(net)

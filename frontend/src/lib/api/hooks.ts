@@ -226,6 +226,8 @@ export function useDeleteAsset() {
       client.setQueriesData<InfiniteData<Page<Asset>, number>>({ queryKey: ['assets', 'list'] }, (data) =>
         data ? { ...data, pages: data.pages.map((page) => ({ ...page, results: page.results.filter((item) => item.id !== id) })) } : data,
       )
+      // One of the club's photos may be the upload just deleted: the next series asks for it again.
+      client.removeQueries({ queryKey: qk.clubPhotos })
       void client.invalidateQueries({ queryKey: qk.assets.usage })
     },
   })

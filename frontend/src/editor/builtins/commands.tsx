@@ -16,6 +16,7 @@ import {
   Download,
   FlipHorizontal2,
   FlipVertical2,
+  GalleryVertical,
   Group,
   History,
   Italic,
@@ -99,6 +100,7 @@ export function registerBuiltinCommands(): void {
   registerCommand(writableMetadata({ id: 'file.share', get label() { return t.cmd.fileShare }, get group() { return t.cmdGroup.file }, icon: <Share2 size={18} />, enabled: ({ state }) => !state.readOnly, run: (e) => openAccountDialog(e, 'share', 'share', (x) => !!x.adapter.services.sharing, t.share.unavailable) }))
   registerCommand(writableMetadata({ id: 'file.history', get label() { return t.cmd.fileHistory }, get group() { return t.cmdGroup.file }, icon: <History size={18} />, enabled: ({ state }) => !state.readOnly, run: (e) => openAccountDialog(e, 'version-history', 'versions', (x) => !!x.adapter.services.versions, t.versions.unavailable) }))
   registerCommand(writableMetadata({ id: 'file.saveTemplate', get label() { return t.templates.saveTemplate }, get group() { return t.cmdGroup.file }, icon: <LayoutTemplate size={18} />, enabled: ({ editor, state }) => state.mode === 'account' && !state.readOnly && stillsOnly(editor), run: (e) => e.openDialog('save-template') }))
+  registerCommand(writableMetadata({ id: 'file.story', label: 'Crea anche come Storia…', get group() { return t.cmdGroup.file }, icon: <GalleryVertical size={18} />, enabled: ({ editor, state }) => state.mode === 'account' && !state.readOnly && stillsOnly(editor), run: (e) => e.openDialog('story') }))
   registerCommand(writableMetadata({ id: 'file.bulkCreate', get label() { return t.cmd.fileBulkCreate }, get group() { return t.cmdGroup.file }, enabled: ({ state }) => !state.readOnly, run: (e) => openAccountDialog(e, 'save', 'bulk-create', (x) => !!x.adapter.services.bulkFill, t.bulk.unavailable) }))
   registerCommand(writableMetadata({ id: 'file.resize', get label() { return t.cmd.fileResize }, get group() { return t.cmdGroup.file }, run: (e) => e.openDialog('resize') }))
   registerCommand(writableMetadata({ id: 'file.reset', get label() { return t.cmd.fileReset }, get group() { return t.cmdGroup.file }, run: (e) => e.resetDesign(), enabled: ({ editor }) => editor.canResetDesign }))

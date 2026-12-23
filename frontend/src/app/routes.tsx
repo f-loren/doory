@@ -17,6 +17,7 @@ const VerifyEmailPage = lazy(() => import('@/pages/auth/VerifyEmailPage'))
 const CreatePage = lazy(() => import('@/pages/CreatePage'))
 const LocalEditorPage = lazy(() => import('@/pages/LocalEditorPage'))
 const DesignEditorPage = lazy(() => import('@/pages/DesignEditorPage'))
+const PhotoSeriesPage = lazy(() => import('@/pages/PhotoSeriesPage'))
 const SharedDesignPage = lazy(() => import('@/pages/SharedDesignPage'))
 const NotFoundPage = lazy(() => import('@/pages/NotFoundPage'))
 const DashboardLayout = lazy(() => import('@/features/dashboard/DashboardLayout'))
@@ -74,6 +75,7 @@ export const routes: RouteObject[] = [
       {
         element: localizedView(() => <RequireAuth />),
         children: [
+          { path: 'dalle-foto', element: localizedView(() => page(<PhotoSeriesPage />)) },
           {
             element: localizedView(() => page(<DashboardLayout />)),
             children: [

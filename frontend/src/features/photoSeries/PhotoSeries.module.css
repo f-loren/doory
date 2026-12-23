@@ -1,0 +1,633 @@
+/* From the club's photos to the pages of a carousel: choosing them, then the pages. A phone first; from 60rem the pages
+   take the space and the choices sit beside them. */
+
+.screen {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  overflow: hidden;
+  background: var(--color-bg);
+}
+.head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 10px var(--space-4) 6px var(--space-2);
+}
+.title {
+  flex: 1;
+  min-width: 0;
+  font-size: clamp(1.1875rem, 5.4vw, var(--text-2xl));
+  font-weight: 600;
+  white-space: nowrap;
+  line-height: 1.2;
+}
+.icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-full);
+  color: var(--color-text);
+}
+.body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* What a finger holds isn't text to select, and answers at once. */
+.screen button,
+.wide button,
+.photo,
+.sheets label {
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.icon:focus-visible,
+.back:focus-visible,
+.actions button:focus-visible,
+.add:focus-visible,
+.model:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+/* --- the button under the thumb --- */
+
+.foot {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-5) var(--space-5);
+  border-top: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+.foot .main {
+  width: 100%;
+  height: 52px;
+  font-size: 17px;
+  font-weight: 600;
+}
+.foot .main[data-working] {
+  /* It fills up while the photos arrive, and stays readable, unlike a faded one. */
+  background: linear-gradient(90deg, var(--color-cta) var(--done), color-mix(in srgb, var(--color-cta) 30%, var(--color-surface)) var(--done));
+  color: var(--color-text);
+  opacity: 1;
+}
+.foot p {
+  color: var(--color-text-muted);
+  font-size: 14px;
+  line-height: 1.35;
+  text-align: center;
+}
+
+/* --- choosing the photos --- */
+
+.search {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  margin: var(--space-1) var(--space-4) var(--space-3);
+  padding: 0 var(--space-4);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-full);
+  background: var(--color-surface);
+}
+.search:focus-within {
+  box-shadow: var(--focus-ring);
+}
+.search input {
+  flex: 1;
+  min-width: 0;
+  height: 46px;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 16px;
+}
+.search input:focus-visible {
+  box-shadow: none;
+  outline: 0;
+}
+/* Rows as wide as the screen: each photo grows with its own proportions, so those of a row end up equally tall. */
+.wall {
+  --row: 120px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0 var(--space-4) var(--space-4);
+}
+.wall li {
+  flex: var(--aspect) 1 calc(var(--aspect) * var(--row));
+  max-width: calc(var(--aspect) * var(--row) * 1.8);
+}
+.photo {
+  position: relative;
+  display: block;
+  cursor: pointer;
+}
+.photo input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.photo img {
+  display: block;
+  width: 100%;
+  aspect-ratio: var(--aspect);
+  object-fit: cover;
+  background: var(--color-bg-muted);
+}
+.photo[data-chosen] img {
+  outline: 3px solid var(--color-text);
+  outline-offset: -3px;
+}
+.photo:has(input:focus-visible) {
+  box-shadow: var(--focus-ring);
+}
+.number {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  display: grid;
+  place-items: center;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: var(--radius-full);
+  background: var(--color-cta);
+  color: var(--color-on-cta);
+  font-size: 15px;
+  font-weight: 700;
+  pointer-events: none;
+}
+.state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  padding: var(--space-6) var(--space-4);
+  color: var(--color-text-muted);
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+
+/* --- the pages --- */
+
+.strip {
+  --tall: min(300px, 48dvh);
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 6px var(--space-5) 4px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.strip::-webkit-scrollbar {
+  display: none;
+}
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: center;
+  color: var(--color-text-muted);
+  font-size: 14px;
+}
+.strip .page {
+  flex: none;
+  width: min(78vw, calc(var(--tall) * var(--aspect)));
+}
+.sheet,
+.add {
+  position: relative;
+  width: 100%;
+  aspect-ratio: var(--aspect);
+}
+.sheet {
+  background: var(--color-surface);
+  box-shadow: 0 0 0 1px rgb(28 27 25 / 0.12);
+}
+.pagePicture {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.noPicture {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  padding: var(--space-2);
+  color: var(--color-text-muted);
+  font-size: 14px;
+  text-align: center;
+}
+.spot {
+  position: absolute;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.spot[aria-pressed='true'] {
+  outline: 3px solid var(--color-cta);
+  outline-offset: -3px;
+  box-shadow: 0 0 0 1.5px var(--color-text);
+}
+.spot:focus-visible {
+  outline: 3px solid var(--color-text);
+  outline-offset: -3px;
+}
+.spot[data-over] {
+  background: rgb(255 214 10 / 0.45);
+}
+.spot[draggable='true'] {
+  cursor: grab;
+}
+.add {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  border: 1.5px dashed var(--color-text-muted);
+  border-radius: 0;
+  background: transparent;
+  color: var(--color-text);
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  padding: var(--space-3) var(--space-2) 0 var(--space-5);
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.actions > span {
+  flex: 1;
+}
+.actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  cursor: pointer;
+}
+.actions button:active:not(:disabled) {
+  background: var(--color-bg-muted);
+}
+.actions button:disabled {
+  color: #77756f;
+  cursor: default;
+}
+
+.models h2 {
+  padding: var(--space-3) var(--space-5) 10px;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.models > div {
+  display: flex;
+  gap: 10px;
+  padding: 0 var(--space-5) 2px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.models > div::-webkit-scrollbar {
+  display: none;
+}
+.model {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 124px;
+  padding: 10px 8px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--color-surface);
+  box-shadow: inset 0 0 0 1px var(--color-border);
+  color: var(--color-text);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.2;
+  cursor: pointer;
+}
+.model[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 2px var(--color-text);
+}
+.model > span:last-child {
+  display: -webkit-box;
+  max-width: 100%;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+}
+.mini {
+  height: 88px;
+  max-width: 100%;
+  aspect-ratio: 3 / 4;
+  background: var(--color-surface);
+  box-shadow: 0 0 0 1px rgb(28 27 25 / 0.12);
+}
+.mini img {
+  object-fit: contain;
+}
+
+.look {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: 52px;
+  padding: var(--space-3) var(--space-5) var(--space-4);
+}
+.fit {
+  border-radius: var(--radius-full);
+}
+.fit span {
+  height: 38px;
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-full);
+  color: var(--color-text);
+  font-size: 15px;
+}
+.sheets {
+  display: flex;
+}
+.sheets label {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  cursor: pointer;
+}
+.sheets input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.sheets span {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-full);
+  box-shadow: 0 0 0 1px #8a8780;
+}
+.sheets input:checked + span {
+  box-shadow:
+    0 0 0 2px var(--color-surface),
+    0 0 0 4px var(--color-text);
+}
+.sheets input:focus-visible + span {
+  box-shadow: var(--focus-ring);
+}
+.sentence {
+  padding: var(--space-3) var(--space-5) var(--space-4);
+  color: var(--color-text-muted);
+  font-size: 15px;
+  line-height: 1.4;
+}
+.format {
+  position: relative;
+  display: inline-flex;
+  flex: 0 1 auto;
+  align-items: center;
+  min-width: 0;
+}
+.format select {
+  min-height: 44px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 0 22px 0 4px;
+  text-overflow: ellipsis;
+  border: 0;
+  border-radius: var(--radius-sm);
+  appearance: none;
+  background: transparent;
+  color: var(--color-text);
+  font: 600 16px / 1 var(--font-sans);
+  cursor: pointer;
+}
+.format svg {
+  position: absolute;
+  right: 2px;
+  pointer-events: none;
+}
+
+.notice {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 14px;
+  padding: 12px var(--space-5);
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+.notice > span {
+  display: grid;
+  flex: none;
+}
+.notice[data-bad] > span {
+  color: var(--color-danger);
+}
+.notice p {
+  flex: 1;
+  min-width: 0;
+}
+.notice strong {
+  display: block;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.notice small {
+  display: block;
+  color: var(--color-text-muted);
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+/* --- computer --- */
+
+.wide {
+  display: grid;
+  grid-template-columns: 22.5rem minmax(0, 1fr);
+  height: 100dvh;
+  background: var(--color-bg);
+}
+.wide > main {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+}
+.side {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-right: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+.side > div {
+  flex: 1;
+  min-height: 0;
+  padding: var(--space-5) 0;
+  overflow-y: auto;
+}
+.side h1 {
+  padding: var(--space-2) var(--space-6) var(--space-3);
+  font-size: 28px;
+  font-weight: 600;
+}
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 40px;
+  margin-left: 18px;
+  padding: 0 var(--space-3) 0 0;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--color-text);
+  font: 600 15px / 1 var(--font-sans);
+  cursor: pointer;
+}
+.side .models h2,
+.side .look,
+.side .sentence {
+  padding-inline: var(--space-6);
+}
+.side .models > div {
+  flex-wrap: wrap;
+  padding: 0 var(--space-6) 2px;
+  overflow: visible;
+}
+.side .format {
+  margin: var(--space-4) var(--space-6) 0;
+}
+.side .look {
+  flex-wrap: wrap;
+}
+.side .foot {
+  padding: var(--space-4) var(--space-6) var(--space-6);
+}
+.bar {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-5);
+  min-height: 80px;
+  padding: var(--space-3) var(--space-8);
+  background: var(--color-bg);
+}
+.bar h2 {
+  font-size: var(--text-xl);
+  font-weight: 600;
+}
+.bar > p {
+  color: var(--color-text-muted);
+  font-size: 15px;
+}
+.bar .actions {
+  margin-left: auto;
+  padding: 0 6px 0 18px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+  background: var(--color-surface);
+}
+.bar .actions > span {
+  margin-right: 6px;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(236px, 1fr));
+  gap: var(--space-6) var(--space-5);
+  padding: var(--space-1) var(--space-8) var(--space-8);
+}
+
+@media (min-width: 60rem) {
+  .wall {
+    --row: 210px;
+  }
+  .screen .head,
+  .screen .search,
+  .screen .wall {
+    width: 100%;
+    max-width: 76rem;
+    margin-inline: auto;
+  }
+  .screen .search {
+    width: calc(100% - 2 * var(--space-4));
+    max-width: 74rem;
+  }
+  .screen .foot .main {
+    align-self: center;
+    max-width: 26rem;
+  }
+}
+
+/* A phone on its side: the pages and the button share the little height there is. */
+@media (max-height: 30rem) {
+  .foot {
+    flex-direction: row;
+    align-items: center;
+    padding-block: var(--space-2);
+  }
+  .foot .main {
+    flex: 1;
+    height: 44px;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .actions button:hover:not(:disabled),
+  .icon:hover,
+  .back:hover {
+    background: var(--color-bg-muted);
+  }
+  .model:not([aria-pressed='true']):hover {
+    box-shadow: inset 0 0 0 1px var(--color-border-strong);
+  }
+}
